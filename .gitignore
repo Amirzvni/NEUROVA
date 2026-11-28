@@ -1,0 +1,23 @@
+# Xcode / SwiftPM
+DerivedData/
+build/
+.build/
+.swiftpm/
+*.xcuserstate
+xcuserdata/
+*.xcodeproj/project.xcworkspace/xcuserdata/
+NEUROVA.xcodeproj/
+
+# macOS
+.DS_Store
+
+# Personal / sensitive — never commit
+Fixtures-private/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+.env
+.env.*
+*.p12
+*.mobileprovision
+.claude/settings.local.json
