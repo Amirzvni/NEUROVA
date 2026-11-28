@@ -1,58 +1,63 @@
+<p align="center"><img src="docs/brand/neurova-lockup.png" alt="NEUROVA" width="560"></p>
+
 # NEUROVA
 
 A personal, AI-powered university companion for macOS. NEUROVA turns handwritten Apple Pencil notes (Persian, English, math) into accurate, structured, readable lessons. Its built-in study assistant, **CORTANA**, runs on your own Claude Code installation.
 
-> Status: **Phase 0, architecture & roadmap (awaiting approval).** No application code exists yet. See [state.md](state.md).
+> Status: **Phase 1 complete.** The app shell, design system, database, and Claude Code engine work. Campus/subject management is next. See [state.md](state.md).
 
-## Features (planned)
-- **Learning spaces**: campuses, terms, subjects and lessons in chronological order
-- **Import Inbox**: Freeform PDF exports, images and pasted text, with duplicate detection and destination suggestions
-- **Accurate extraction**: Persian and English handwriting and math, with confidence flags and a side-by-side review against the source
-- **Three content layers**: lecture content, AI enrichment and personal notes, kept separate and traceable to source pages
-- **Reader**: a textbook-quality layout with LaTeX math, RTL/LTR, highlights, bookmarks, version history and PDF export
-- **CORTANA**: lesson- and subject-aware chat with citations, Start/End Shift, and persistent task memory
-- **Learning**: flashcards, quizzes, FSRS spaced repetition, weak-topic tracking and exam preparation
-- **Search & planning**: global search, a study planner and exam dates
-- Local-first. No cloud sync, and no AI provider other than Claude Code.
+## Install (DMG)
+1. Download `NEUROVA-<version>.dmg`, open it, and drag **NEUROVA** into **Applications**.
+2. On first launch macOS says Apple could not verify it, because NEUROVA is a personal app without a paid Apple Developer ID. Go to **System Settings → Privacy & Security → Open Anyway**. You only do this once.
+3. For CORTANA's AI features, install [Claude Code](https://docs.claude.com/claude-code) and log in with your Claude account (`claude`, then log in).
+
+Requires macOS 15 or later, on Apple Silicon or Intel.
+
+## Features
+Already working:
+- English and Persian UI, with full right-to-left layout and the Vazirmatn font
+- Playful "clay 3D" design system, an original mascot (2D and real-time 3D), and the app icon
+- Local SQLite database with migrations, a daily backup, a backup before every upgrade, and an integrity check on launch
+- Claude Code engine: detects whether it's installed and logged in, checks model availability, streams responses, enforces timeouts, supports cancellation, and runs with every tool disabled
+
+Planned:
+- Campuses, terms, subjects and lessons
+- Import Inbox: Freeform PDFs, photos and pasted text, with duplicate detection
+- Accurate extraction of Persian and English handwriting and math, with uncertainty flags and side-by-side review
+- Three content layers (lecture, AI enrichment, personal notes) with links back to the source
+- A textbook-style reader with LaTeX math, version history and PDF export
+- CORTANA chat, Start/End Shift, flashcards, FSRS spaced repetition, quizzes, exam preparation, search and planner
 
 ## Technology
-Swift 6 · SwiftUI · GRDB (SQLite, FTS5) · PDFKit · Vision · RealityKit · WKWebView + KaTeX (offline) · Keychain · Claude Code CLI
+Swift 6 · SwiftUI · GRDB (SQLite) · RealityKit · PDFKit · Vision · Claude Code CLI. No other AI providers. Everything stays local.
 
 Architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Development rules: [CLAUDE.md](CLAUDE.md).
 
-## Requirements
-- macOS 26 or later, Apple Silicon
-- Xcode 26 or later (developed on Xcode 27.2, Swift 6.4)
-- [Claude Code](https://docs.claude.com/claude-code) installed and logged in (`claude auth status`)
-- XcodeGen (`brew install xcodegen`)
-
-## Setup
+## Development setup
+Requirements: Xcode 26+ (free), [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`), and Claude Code. No Apple Developer account is needed.
 ```sh
-git clone <repo-url> NEUROVA && cd NEUROVA
-brew install xcodegen
-xcodegen generate          # creates NEUROVA.xcodeproj from project.yml
-open NEUROVA.xcodeproj
+git clone git@github.com:Amirzvni/NEUROVA.git && cd NEUROVA
+xcodegen generate        # creates NEUROVA.xcodeproj from project.yml
+open NEUROVA.xcodeproj   # run the NEUROVA scheme
 ```
 
-## Development
-- Core logic lives in `Packages/NeurovaKit`, and the UI lives in `App/`.
-- Read `CLAUDE.md` before contributing. Progress is tracked in `state.md`.
-- Put real lecture notes for local testing in `Fixtures-private/` (gitignored).
-
-## Build
+## Build a shareable DMG
 ```sh
-xcodebuild -project NEUROVA.xcodeproj -scheme NEUROVA -configuration Release build
+./scripts/make-dmg.sh    # runs tests, builds a universal Release, writes dist/NEUROVA-<version>.dmg
 ```
 
 ## Test
 ```sh
-cd Packages/NeurovaKit && swift test                    # unit + integration tests (fake claude)
-NEUROVA_LIVE_CLAUDE=1 swift test --filter Live          # opt-in tests against the real Claude Code CLI
-xcodebuild test -project NEUROVA.xcodeproj -scheme NEUROVA
+cd Packages/NeurovaKit && swift test                         # unit + process tests (uses a fake claude CLI)
+NEUROVA_LIVE_CLAUDE=1 swift test --filter LiveClaudeTests    # opt-in: against your real Claude Code
 ```
 
 ## Data & privacy
-All data lives in `~/Library/Application Support/NEUROVA/` (database, read-only originals, backups). Documents are sent to Claude only through Claude Code, during processing tasks you start. Claude Code runs with all tools disabled.
+All data lives in `~/Library/Application Support/NEUROVA/`, readable only by your user account. Your notes are sent to Claude only through Claude Code, and only for tasks you start. Claude Code runs with all tools disabled: no shell, no file access, no web, no plugins.
+
+## Credits
+- Persian font: [Vazirmatn](https://github.com/rastikerdar/vazirmatn) by Saber Rastikerdar, licensed under the SIL Open Font License (`App/Resources/Fonts/Vazirmatn-OFL.txt`).
+- Database: [GRDB.swift](https://github.com/groue/GRDB.swift) (MIT).
 
 ---
 Created by Amir Rezvani ❤️
