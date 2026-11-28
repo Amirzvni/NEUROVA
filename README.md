@@ -4,7 +4,7 @@
 
 A personal, AI-powered university companion for macOS. NEUROVA turns handwritten Apple Pencil notes (Persian, English, math) into accurate, structured, readable lessons. Its built-in study assistant, **CORTANA**, runs on your own Claude Code installation.
 
-> Status: **Phase 3 complete.** Import your handwritten notes. CORTANA reads them with Claude vision, flags anything uncertain, and you review and approve. Next: the lesson reader. See [state.md](state.md).
+> Status: **Phase 4 complete.** Approved notes become textbook-quality lessons: your lecture, CORTANA's short additions and your own notes, each traceable to your handwriting. Next: CORTANA chat and shifts. See [state.md](state.md).
 
 ## Install (DMG)
 1. Download `NEUROVA-<version>.dmg`, open it, and drag **NEUROVA** into **Applications**.
@@ -15,6 +15,10 @@ Requires macOS 15 or later, on Apple Silicon or Intel.
 
 ## Features
 Already working:
+- **Lesson reader**: textbook layout with LaTeX math and Persian typography, table of contents, search, highlights, bookmarks, reading options, and "show original handwriting" for any line
+- **Three separate layers**: your lecture content, CORTANA's additions (blue, capped and removable), and your personal notes (yellow, never touched by AI)
+- **CORTANA organizes each lesson** into sections, rejoins formulas split across tiles, and removes duplicates. A validator guarantees nothing from your notes is lost or reworded
+- **Version history** with diff and restore (nothing is ever deleted), Publish, and paginated PDF export
 - **Import Inbox**: drop Freeform PDFs, notebook photos (JPEG/PNG/HEIC) or pasted text, or use "Open With → NEUROVA". Originals are stored read-only, and exact and near-duplicate files are detected
 - **CORTANA reads your notes with Claude vision** (no OCR). Huge Freeform boards are cut into readable tiles. Every formula and number is read twice independently, and anything uncertain is flagged
 - **Review before anything is added**: your handwriting beside the transcription, one-click fixes for flagged readings, and an Approve button that stays disabled until every flag is checked
@@ -27,8 +31,6 @@ Already working:
 - Claude Code engine: detects whether it's installed and logged in, checks model availability, streams responses, enforces timeouts, supports cancellation, and runs with every tool disabled
 
 Planned:
-- Three content layers (lecture, AI enrichment, personal notes) with links back to the source
-- A textbook-style reader with LaTeX math, version history and PDF export
 - CORTANA chat, Start/End Shift, flashcards, FSRS spaced repetition, quizzes, exam preparation, search and planner
 
 ## Technology

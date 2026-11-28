@@ -27,6 +27,7 @@ Read `docs/ARCHITECTURE.md` before touching data, import, or agent code.
 | Large canvases | Freeform exports one giant page → `ContentDetector` cuts ink regions into ≤1568 px tiles; each tile is sent with the outlined overview for context | Claude downsizes images >1568 px, which would make handwriting unreadable |
 | Temp images | Tile renders are deleted after an import is approved/discarded (originals + small overview kept; tiles re-render on demand) | No file pile-up (user request) |
 | Reader | Bundled offline HTML template in `WKWebView` + KaTeX (bundled, no network) | Best bidi + math typography, native PDF export via `createPDF` |
+| Lesson content | Three layers (lecture / enrichment / personal notes) stored separately; lecture blocks carry `SourceRef`s; versions are immutable rows | Traceability, undo, and AI never mixing into the student's words |
 | Persian font | Vazirmatn (OFL, bundled) | Quality Persian typography |
 | Spaced repetition | FSRS (open-spaced-repetition reference, ported/tested) | Established algorithm |
 | 3D / motion | RealityKit (procedural, original models) + SwiftUI layered "clay" illustrations | Native; no copied assets |

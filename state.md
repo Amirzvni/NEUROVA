@@ -7,7 +7,7 @@ NEUROVA is a native macOS learning companion. CORTANA is the AI study assistant 
 The core loop is: handwritten Freeform notes → import → accurate, reviewed, structured lessons → reading, chat, flashcards, quizzes, and exam preparation.
 
 ## Current phase
-**Phase 3 is complete.** Phase 4 (lesson generation & reader) is next.
+**Phase 4 is complete.** Phase 5 (CORTANA agent, shifts & chat) is next.
 
 ## Overall completion
 | Phase | Name | Status |
@@ -16,7 +16,7 @@ The core loop is: handwritten Freeform notes → import → accurate, reviewed, 
 | 1 | Foundation, engine core & visual identity | ✅ Done 2026-11-28 |
 | 2 | Campus, term, subject & lesson management | ✅ Done 2026-11-28 |
 | 3 | Import inbox & document processing | ✅ Done 2026-11-28 |
-| 4 | Lesson generation & reader | ⚪ Not started |
+| 4 | Lesson generation & reader | ✅ Done 2026-11-28 |
 | 5 | CORTANA agent, shifts & chat | ⚪ Not started |
 | 6 | Learning system (cards, quizzes, FSRS) | ⚪ Not started |
 | 7 | Exam preparation | ⚪ Not started |
@@ -143,6 +143,24 @@ Change from the brief: the Claude Code process layer (`ClaudeEngine`) moves here
 - Reader: offline template with KaTeX and Vazirmatn, table of contents, in-lesson search, highlights, bookmarks, personal notes, source links, and reading preferences
 - Version history with diff and restore, and PDF export
 
+**Verification (2026-11-28)**
+- [x] Approval immediately creates a faithful version 1, built from the approved blocks with no AI and no rewording, so the lesson is readable offline straight away. CORTANA then composes version 2 in the background; the user reads it and presses Publish.
+- [x] **Real board, live Claude Opus 5.5 (on a data copy), after the formula-continuation prompt fix:**
+  - Composition took 101 s. 245 blocks became 213 in 14 sections with natural Persian titles.
+  - **0 of 245 handwriting sources lost.** The validator report was clean: nothing restored, reverted or moved.
+  - The big formula was **rejoined from 3 tiles: «GDP = C + G + I + (x − m)»**. The first run, before the prompt fix, joined only 2 tiles.
+  - Enrichment was 3 short, conversational Persian notes (about 3.5% of the lecture), e.g. «NFP یعنی Non-Farm Payrolls…».
+- [x] 1. The three layers are stored separately (`lecture_json`, `enrichment_json`, and the `personal_note` table) and rendered distinctly: lecture text, a blue «✦ CORTANA» box, and a yellow «Your note» box. Each layer is edited independently: block edit creates a new user version, enrichment can be edited or removed, notes have their own CRUD. Covered by `LessonContentTests` and `CompositionValidatorTests`. Edits made while composition runs are never overwritten (`userEditsAreNeverOverwrittenByLateComposition`).
+- [x] 2. Every lecture block keeps its `SourceRef`s, and sources can't be edited away. "Show original handwriting" opens the tile with the exact region outlined. UI-verified on the board: the «نرخ بهره ↓ = بیکاری ↓…» line was boxed. Tiles re-render from the original if they were cleaned up.
+- [x] 3. Enrichment is capped at 25% (minimum allowance 40 words), must be anchored, and invented "lecture" text is moved to the enrichment layer. Reworded text is reverted to the student's words (novelty above 25%), and skipped units are re-inserted in place. All covered by tests.
+- [~] 4. HTML-level fixture tests cover escaping, `$…$` → KaTeX data attributes, `dir=auto`, bidi isolation of Latin and math runs in Persian (entity-safe), lists, tables, layers, print mode, and orphaned notes. Visual checks used real-lesson screenshots in English and Persian UI and the exported PDF. *Pixel snapshot tests are not implemented; this item is partially met.*
+- [x] 5. Versions are immutable. Restore adds a new version: UI-verified v1 → v3 "restored", with the version history diff shown. Covered by `versionsAreImmutableAndRestoreAddsANewOne`.
+- [x] 6. PDF export: an A4 paginated PDF (13 pages for the board lesson) produced offline by an off-screen WebKit print. Persian is shaped correctly; KaTeX math, layers and notes are kept, and tools are hidden.
+- [x] Also verified in the UI: TOC navigation, notes (UI-added «این فرمول حتماً تو امتحان میاد»), highlights, bookmarks, search, reading preferences, Publish, and "Open lesson" from the Inbox going straight to the reader. The full reader was checked in Persian (mirrored chrome, Persian digits, Solar Hijri dates).
+- [x] Migration v4 backfills a faithful version for lessons approved under 0.3.0 (`MigrationV4Tests`).
+- [x] `swift test`: 128 tests pass. Opt-in live composition suite also passes.
+- Not in this phase: links to related lessons (Phase 8 search/connections), and highlights finer than a whole block.
+
 **Acceptance**
 1. The three layers are visually distinct, can be edited independently, and are stored separately (tests).
 2. Every lecture block links to its source page, and one click opens the page at that region.
@@ -200,9 +218,10 @@ Change from the brief: the Claude Code process layer (`ClaudeEngine`) moves here
 - 2026-11-28: Phase 1. XcodeGen project and the NeurovaKit package (Domain, Store, ClaudeEngine) with 49 tests. GRDB migration v1, backups, and integrity checks. ClaudeEngine with process groups, stdin-only content, timeouts, cancellation, failure classification, and a tool policy check. Clay design system, blue "CORTANA" palette, original mascot (2D moods plus RealityKit 3D), app icon, and brand images. Dashboard, Settings, fa/en with RTL, and Vazirmatn. DMG build script.
 - 2026-11-28: Phase 2. Migration v2 (lesson, calendar_item). LibraryRepository with validated CRUD, ordering, two-step trash, cascade, restore-ancestors, and live snapshots. Sidebar learning spaces, campus page (term chips, subject cards), subject library (numbered lesson path, exam dates, countdowns), editor sheets, and Trash. Solar Hijri dates in Persian. Bidi-safe breadcrumbs. String parity check. `NEUROVA_DATA_ROOT` for safe testing.
 - 2026-11-28: Phase 3. Import Inbox (drop, file picker, paste, Open With), content-addressed read-only originals, ink detection and tiling for Freeform boards, exact and near-duplicate detection, a crash-safe task queue, routing and transcription through Claude vision with an independent math re-read, review flags, a side-by-side review screen with KaTeX, approve to lesson, and cleanup of temp images. Migration v3. Tested live on both real fixtures and an injection fixture.
+- 2026-11-28: Phase 4. Three-layer lesson model with source refs, a faithful v1 on approval, CORTANA composition with a strict validator (coverage, novelty, anchoring, cap), immutable versions and restore, notes, highlights and bookmarks, an offline WKWebView reader (KaTeX, Vazirmatn, bidi isolation, TOC, search, preferences, source view, edits), PDF export, and migration v4 with backfill. Live on the real board: formula rejoined from 3 tiles, 0 sources lost.
 
 ## Pending tasks
-- Phase 4: lesson generation and the reader
+- Phase 5: CORTANA agent, shifts and chat
 
 
 ## Current blockers
@@ -239,6 +258,11 @@ Change from the brief: the Claude Code process layer (`ClaudeEngine`) moves here
 | D22 | Approval is impossible while flags are open. "This part is checked" accepts a part's remaining flags after the user looks at it | Honest flags without review fatigue |
 | D23 | Tile images are deleted after approve or discard and re-render on demand. Originals are kept forever | No file pile-up (user request); the source of truth is never lost |
 | D24 | Images go to Claude inline over stdin with tools disabled. The step output and step completion are committed in one transaction | Least privilege, and crash recovery without repeating work |
+| D25 | Approval creates a faithful v1 (no AI); CORTANA's composition is a separate v2 that the user publishes | Readable offline at once, and AI never stands between the user and their notes |
+| D26 | Composition works on units (current blocks) and returns `from` ids. A validator enforces coverage (missing units are re-inserted in place), novelty at most 25% (else the student's words are restored), anchoring, and the enrichment cap | CORTANA is an editor, not an author, enforced in code and not only in the prompt |
+| D27 | Composition stands down if the lesson changed since it was queued | User edits always win |
+| D28 | The reader is an offline HTML page with strict CSP; text is escaped; math goes through data attributes and `katex.render`; Latin and math runs in Persian are isolated with `<bdi>`; tools post typed messages only | Security and correct mixed-direction typography |
+| D29 | Notes anchored to blocks missing from the current version are shown in a "Your notes" section | Personal notes must never disappear |
 
 ## Risks
 - **Handwriting accuracy** on messy Persian and math is the biggest product risk. It is mitigated by the second pass, review flags, and side-by-side review. The notebook fixture is a realistic hard case.
@@ -250,4 +274,4 @@ Change from the brief: the Claude Code process layer (`ClaudeEngine`) moves here
 - **Large Freeform boards** cost many requests (42 tiles plus about 24 math re-reads, about 15 minutes). The cost is shown before transcription starts.
 
 ## Next actions
-1. Phase 4: compose structured lessons from approved transcriptions (merge tile fragments, three content layers, bounded enrichment), and build the reader (KaTeX, RTL, TOC, highlights, notes, source links), version history, and PDF export.
+1. Phase 5: CORTANA agent: identity and personality, persistent memory, task manager, Start/End Shift with checkpoints and reports, and lesson, subject and global chat with citations and persistent history.
