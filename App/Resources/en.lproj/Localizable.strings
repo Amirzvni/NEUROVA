@@ -191,3 +191,91 @@
 "error.notInTrash" = "Move it to Trash first.";
 "error.saveFailed" = "Couldn't save. Nothing was changed.";
 "error.loadFailed" = "Couldn't load this page.";
+
+/* Phase 3: Inbox */
+"nav.inbox" = "Inbox";
+"inbox.subtitle" = "Drop your Freeform PDFs, notebook photos or text. CORTANA reads them, then you check and approve.";
+"inbox.import" = "Import files…";
+"inbox.paste" = "Paste text";
+"inbox.pasteText" = "Text";
+"inbox.pastedTitle" = "Pasted note";
+"inbox.emptyText" = "Paste some text first.";
+"inbox.nothingImported" = "Nothing could be imported. Use PDF, PNG, JPEG, HEIC or text files.";
+"inbox.dropTitle" = "Drop notes here";
+"inbox.dropNow" = "Let go to import!";
+"inbox.dropBody" = "Freeform → Share → Export as PDF, then drag it in. Your original file is kept safe and never changed.";
+"inbox.discard" = "Discard";
+"inbox.discardTitle" = "Discard “%@”?";
+"inbox.discardBody" = "It leaves the Inbox. Nothing is added to your lessons, and the stored original file is kept.";
+
+"import.status.queued" = "Queued";
+"import.status.ingesting" = "Preparing";
+"import.status.duplicate" = "Already imported";
+"import.status.routing" = "Thinking where it goes";
+"import.status.awaiting_destination" = "Choose destination";
+"import.status.transcribing" = "Reading your notes";
+"import.status.waiting_for_ai" = "Waiting for Claude";
+"import.status.awaiting_review" = "Ready to review";
+"import.status.approved" = "Added";
+"import.status.failed" = "Needs attention";
+"import.status.discarded" = "Discarded";
+"import.progress" = "Read %1$@ of %2$@ parts";
+"import.estimate" = "%@ parts to read. Each part is one Claude request, plus a second check for math.";
+"import.duplicate" = "You already imported this exact file. Import it again anyway?";
+"import.nearDuplicate" = "Looks very similar to: %@";
+"import.suggestion" = "CORTANA suggests “%1$@”: %2$@";
+"import.reviewClean" = "Nothing uncertain. Have a quick look and approve.";
+"import.reviewFlags" = "%@ items to check";
+"import.keepAnyway" = "Import anyway";
+"import.chooseDestination" = "Choose destination";
+"import.retryNow" = "Try again now";
+"import.retry" = "Retry";
+"import.review" = "Review";
+"import.openLesson" = "Open lesson";
+
+/* Destination */
+"dest.title" = "Where does this go?";
+"dest.suggests" = "CORTANA's suggestion (%@%% sure)";
+"dest.newSubjectHint" = "It might belong to a new subject: “%@”. Create it first if you like.";
+"dest.noSubjects" = "Create a learning space, a term and a subject first.";
+"dest.newLesson" = "New lesson";
+"dest.existingLesson" = "Add to existing lesson";
+"dest.missing" = "That subject or lesson no longer exists.";
+
+/* Review */
+"review.title" = "Review: %@";
+"review.allChecked" = "Everything checked ✓";
+"review.nextFlag" = "Next to check";
+"review.approve" = "Approve";
+"review.approveHelp" = "Adds this to your lesson. You can still edit it later.";
+"review.notReady" = "Check every flagged item first.";
+"review.part" = "Part %1$@ of %2$@";
+"review.prevPart" = "Previous part";
+"review.nextPart" = "Next part";
+"review.zoomIn" = "Zoom in";
+"review.zoomOut" = "Zoom out";
+"review.imageMissing" = "The image for this part isn't available.";
+"review.noBlocks" = "Nothing was found in this part.";
+"review.whereOnPage" = "Where this part is on the page";
+
+"flag.math_mismatch" = "Two readings disagree";
+"flag.uncertain_reading" = "Hard to read";
+"flag.low_confidence" = "Please double-check";
+"flag.unreadable" = "Couldn't read this part";
+"flag.pick" = "Which one is right?";
+"flag.accept" = "It's correct as is";
+"flag.accepted" = "Checked ✓";
+"flag.resolvedWith" = "Fixed: %@";
+
+"block.heading" = "Heading";
+"block.paragraph" = "Text";
+"block.list_item" = "List item";
+"block.definition" = "Definition";
+"block.formula" = "Formula";
+"block.example" = "Example";
+"block.table" = "Table";
+"block.diagram" = "Diagram";
+"block.annotation" = "Side note";
+
+"review.partChecked" = "This part is checked (%@)";
+"review.partCheckedHelp" = "Accepts the remaining flagged items of this part as they are, then shows the next part. Only use it after comparing with the handwriting.";

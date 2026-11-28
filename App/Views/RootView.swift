@@ -22,6 +22,8 @@ struct RootView: View {
                     Group {
                         switch model.route {
                         case .dashboard: DashboardView()
+                        case .inbox: InboxView()
+                        case .review(let id): ReviewView(importId: id).id(id)
                         case .campus(let id): CampusView(campusId: id).id(id)
                         case .trash: TrashView()
                         case .settings: SettingsView()
@@ -76,6 +78,12 @@ struct Sidebar: View {
             .selectionDisabled()
 
             row(s("nav.dashboard"), icon: "sparkles", color: Palette.primary).tag(Route.dashboard)
+            row(s("nav.inbox"), icon: "tray.and.arrow.down.fill", color: Palette.primary)
+                .badge(model.inboxAttentionCount)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(s("nav.inbox"))
+                .accessibilityValue(s.number(model.inboxAttentionCount))
+                .tag(Route.inbox)
 
             Section {
                 ForEach(model.library.campuses) { node in

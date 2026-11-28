@@ -191,3 +191,91 @@
 "error.notInTrash" = "اول بفرستش توی سطل زباله.";
 "error.saveFailed" = "ذخیره نشد. چیزی تغییر نکرد.";
 "error.loadFailed" = "این صفحه بارگذاری نشد.";
+
+/* Phase 3: Inbox */
+"nav.inbox" = "صندوق ورودی";
+"inbox.subtitle" = "PDFهای فری‌فرم، عکس دفتر یا متن رو بنداز اینجا. کورتانا می‌خونه‌شون، بعد تو بررسی و تأیید می‌کنی.";
+"inbox.import" = "وارد کردن فایل…";
+"inbox.paste" = "چسباندن متن";
+"inbox.pasteText" = "متن";
+"inbox.pastedTitle" = "یادداشت چسبانده‌شده";
+"inbox.emptyText" = "اول یه متنی بچسبون.";
+"inbox.nothingImported" = "چیزی وارد نشد. از PDF، PNG، JPEG، HEIC یا فایل متنی استفاده کن.";
+"inbox.dropTitle" = "جزوه‌ها رو اینجا رها کن";
+"inbox.dropNow" = "ول کن تا وارد بشه!";
+"inbox.dropBody" = "فری‌فرم ← اشتراک‌گذاری ← خروجی PDF، بعد بکشش اینجا. فایل اصلی‌ات امن نگه داشته می‌شه و هیچ‌وقت تغییر نمی‌کنه.";
+"inbox.discard" = "کنار گذاشتن";
+"inbox.discardTitle" = "«%@» کنار گذاشته بشه؟";
+"inbox.discardBody" = "از صندوق ورودی می‌ره. چیزی به درس‌هات اضافه نمی‌شه و فایل اصلیِ ذخیره‌شده می‌مونه.";
+
+"import.status.queued" = "در صف";
+"import.status.ingesting" = "در حال آماده‌سازی";
+"import.status.duplicate" = "قبلاً وارد شده";
+"import.status.routing" = "در حال پیدا کردن جاش";
+"import.status.awaiting_destination" = "انتخاب مقصد";
+"import.status.transcribing" = "در حال خوندن جزوه";
+"import.status.waiting_for_ai" = "منتظر Claude";
+"import.status.awaiting_review" = "آماده‌ی بررسی";
+"import.status.approved" = "اضافه شد";
+"import.status.failed" = "نیاز به رسیدگی";
+"import.status.discarded" = "کنار گذاشته شد";
+"import.progress" = "%1$@ از %2$@ بخش خونده شد";
+"import.estimate" = "%@ بخش برای خوندن. هر بخش یه درخواست به Claude، به‌علاوه‌ی یه بررسی دوباره برای ریاضی.";
+"import.duplicate" = "همین فایل رو قبلاً وارد کردی. بازم وارد بشه؟";
+"import.nearDuplicate" = "خیلی شبیه اینه: %@";
+"import.suggestion" = "پیشنهاد کورتانا «%1$@»: %2$@";
+"import.reviewClean" = "چیز نامطمئنی نیست. یه نگاه سریع بنداز و تأیید کن.";
+"import.reviewFlags" = "%@ مورد برای بررسی";
+"import.keepAnyway" = "بازم وارد کن";
+"import.chooseDestination" = "انتخاب مقصد";
+"import.retryNow" = "الان دوباره امتحان کن";
+"import.retry" = "تلاش دوباره";
+"import.review" = "بررسی";
+"import.openLesson" = "باز کردن جلسه";
+
+/* Destination */
+"dest.title" = "این کجا بره؟";
+"dest.suggests" = "پیشنهاد کورتانا (%@٪ مطمئن)";
+"dest.newSubjectHint" = "شاید مال یه درس جدید باشه: «%@». اگه خواستی اول بسازش.";
+"dest.noSubjects" = "اول یه فضای یادگیری، ترم و درس بساز.";
+"dest.newLesson" = "جلسه‌ی جدید";
+"dest.existingLesson" = "اضافه به جلسه‌ی موجود";
+"dest.missing" = "اون درس یا جلسه دیگه وجود نداره.";
+
+/* Review */
+"review.title" = "بررسی: %@";
+"review.allChecked" = "همه بررسی شد ✓";
+"review.nextFlag" = "مورد بعدی";
+"review.approve" = "تأیید";
+"review.approveHelp" = "به جلسه‌ات اضافه می‌شه. بعداً هم می‌تونی ویرایشش کنی.";
+"review.notReady" = "اول همه‌ی موارد علامت‌دار رو بررسی کن.";
+"review.part" = "بخش %1$@ از %2$@";
+"review.prevPart" = "بخش قبلی";
+"review.nextPart" = "بخش بعدی";
+"review.zoomIn" = "بزرگ‌نمایی";
+"review.zoomOut" = "کوچک‌نمایی";
+"review.imageMissing" = "تصویر این بخش در دسترس نیست.";
+"review.noBlocks" = "چیزی توی این بخش پیدا نشد.";
+"review.whereOnPage" = "جای این بخش روی صفحه";
+
+"flag.math_mismatch" = "دو خوانش با هم فرق دارن";
+"flag.uncertain_reading" = "سخت‌خوان";
+"flag.low_confidence" = "لطفاً دوباره چک کن";
+"flag.unreadable" = "این بخش خونده نشد";
+"flag.pick" = "کدوم درسته؟";
+"flag.accept" = "همین درسته";
+"flag.accepted" = "بررسی شد ✓";
+"flag.resolvedWith" = "اصلاح شد: %@";
+
+"block.heading" = "عنوان";
+"block.paragraph" = "متن";
+"block.list_item" = "مورد فهرست";
+"block.definition" = "تعریف";
+"block.formula" = "فرمول";
+"block.example" = "مثال";
+"block.table" = "جدول";
+"block.diagram" = "نمودار";
+"block.annotation" = "یادداشت کناری";
+
+"review.partChecked" = "این بخش بررسی شد (%@)";
+"review.partCheckedHelp" = "موارد علامت‌دارِ باقی‌مانده‌ی این بخش رو همون‌طور قبول می‌کنه و بخش بعدی رو نشون می‌ده. فقط بعد از مقایسه با دست‌خط استفاده کن.";

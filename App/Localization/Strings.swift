@@ -36,8 +36,12 @@ struct Strings: Sendable {
     /// LTR and RTL layouts, even when the names themselves are Persian. Each name is wrapped in
     /// Unicode first-strong isolates so its own direction can't reorder the whole path.
     func path(_ parts: [String]) -> String {
-        parts.filter { !$0.isEmpty }.map { "\u{2068}\($0)\u{2069}" }.joined(separator: " › ")
+        let mark = language.isRightToLeft ? "\u{200F}" : "\u{200E}"   // explicit paragraph direction (menus ignore isolates)
+        return mark + parts.filter { !$0.isEmpty }.map { "\u{2068}\($0)\u{2069}" }.joined(separator: " › ")
     }
+
+    /// Wraps a user-provided name (file name, title) so its own direction can't reorder it (e.g. «اقتصاد کلان.pdf»).
+    func isolate(_ name: String) -> String { "\u{2068}\(name)\u{2069}" }
 
     /// Persian UI uses the Solar Hijri calendar (e.g. ۷ آذر ۱۴۰۵); English uses Gregorian.
     var calendar: Calendar {

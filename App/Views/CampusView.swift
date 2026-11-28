@@ -23,6 +23,16 @@ struct CampusView: View {
                 SubjectView(subjectId: subjectId) { path.removeAll { $0 == subjectId } }
             }
         }
+        .onAppear(perform: openPendingSubject)
+        .onChange(of: model.pendingSubjectId) { _, _ in openPendingSubject() }
+    }
+
+    /// After approving an import, jump straight to the lesson's subject.
+    private func openPendingSubject() {
+        guard let id = model.pendingSubjectId, let node = model.library.campus(campusId) else { return }
+        model.pendingSubjectId = nil
+        if let term = node.terms.first(where: { $0.subjects.contains { $0.id == id } }) { selectedTermId = term.id }
+        path = [id]
     }
 
     private func content(_ node: CampusNode) -> some View {

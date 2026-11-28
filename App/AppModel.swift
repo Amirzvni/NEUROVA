@@ -1,4 +1,5 @@
 import ClaudeEngine
+import Cortana
 import Foundation
 import NeurovaDomain
 import NeurovaStore
@@ -39,6 +40,12 @@ final class AppModel {
     var editor: EditorRoute?
     var pendingTrash: PendingTrash?
     var alertMessage: String?
+    var inbox: [ImportSummary] = []
+    /// Set before navigating to a campus so CampusView opens this subject.
+    var pendingSubjectId: String?
+    var pipeline: ImportPipeline?
+    var claudeAI: DynamicClaudeAI?
+    var inboxTask: Task<Void, Never>?
     private(set) var backups: [BackupInfo] = []
     private(set) var openReport: OpenReport?
     private(set) var lastError: String?
@@ -66,6 +73,7 @@ final class AppModel {
             loadSettings(db)
             phase = .ready
             observeLibrary(db)
+            startPipeline()
             await runDailyBackup()
             await refreshClaude()
         } catch StoreError.integrityCheckFailed(let details) {
@@ -169,6 +177,7 @@ final class AppModel {
         if claude.state == .ready, modelValidations[selectedModel]?.isFresh() != true {
             _ = await validate(model: selectedModel, select: false)
         }
+        claudeStatusChanged()
     }
 
     var selectedModelValidation: ModelValidation? { modelValidations[selectedModel] }
@@ -189,6 +198,7 @@ final class AppModel {
         validatingModel = model
         defer { validatingModel = nil }
         let outcome = await engine.probeModel(model, workingDirectory: jobsDirectory)
+        try? FileManager.default.removeItem(at: jobsDirectory)   // no temp folders left behind
         let validation: ModelValidation
         switch outcome {
         case .success:
