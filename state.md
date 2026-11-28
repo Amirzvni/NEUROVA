@@ -30,7 +30,7 @@ The core loop is: handwritten Freeform notes → import → accurate, reviewed, 
 - `claude-opus-5-5` validated with a live no-tools probe, which succeeded.
 - Homebrew, git, node 22 and python 3.11 are available. **Not installed:** `gh`, `xcodegen`, `swiftlint`.
 - Apple Vision OCR languages include Arabic but **not Persian**.
-- **The project folder was empty and is not a git repository** (no `.git`, no remote).
+- The project folder was empty. Git was initialized on 2026-11-28 with remote `git@github.com:Amirzvni/NEUROVA.git` (the remote was empty).
 
 ## Phase descriptions & acceptance criteria
 
@@ -40,7 +40,7 @@ The core loop is: handwritten Freeform notes → import → accurate, reviewed, 
 - [x] Check Vision OCR language support
 - [x] Write CLAUDE.md, state.md, README.md, docs/ARCHITECTURE.md, and .gitignore
 - [ ] User approves the architecture and roadmap
-- [ ] Git repository and remote are confirmed or initialized, and the first commit is pushed
+- [x] Git repository initialized (`main`), remote `git@github.com:Amirzvni/NEUROVA.git`, Phase 0 docs pushed (24f61e3)
 
 ### Phase 1: Foundation, engine core & visual identity
 Change from the brief: the Claude Code process layer (`ClaudeEngine`) moves here from Phase 5, because Phase 3 depends on it.
@@ -151,11 +151,11 @@ Change from the brief: the Claude Code process layer (`ClaudeEngine`) moves here
 
 ## Pending tasks
 - User approval of the architecture and roadmap
-- Git setup (see blockers)
+- Install `xcodegen` (awaiting OK)
 - Sample real lecture notes from the user for `Fixtures-private/`
 
 ## Current blockers
-1. **No git repository or remote.** The brief says one exists, but `/Users/amirsmac/Desktop/NEUROVA` has no `.git` folder. The user needs to provide the remote URL or approve `git init`.
+1. None for git (resolved 2026-11-28).
 2. `gh` CLI is not installed. It is only needed for GitHub operations beyond `git push`.
 
 ## Key technical decisions
@@ -179,5 +179,5 @@ Change from the brief: the Claude Code process layer (`ClaudeEngine`) moves here
 
 ## Next actions
 1. User reviews and approves the plan and answers the open questions.
-2. Set up git per the user's answer, then commit Phase 0 docs (`📝 docs: add project architecture and roadmap`).
+2. ~~Set up git and commit Phase 0 docs~~ (done, 24f61e3).
 3. Start Phase 1.
