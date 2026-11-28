@@ -15,6 +15,9 @@ echo "› Running core tests"
 (cd Packages/NeurovaKit && swift test 2>&1 | grep -E "Test run|✘|error:" )
 if (cd Packages/NeurovaKit && swift test 2>&1 | grep -q "✘"); then echo "Tests failed; not packaging."; exit 1; fi
 
+echo "› Checking strings"
+./scripts/check-strings.sh
+
 echo "› Generating project and building Release"
 xcodegen generate -q
 xcodebuild -project NEUROVA.xcodeproj -scheme NEUROVA -configuration Release \

@@ -16,7 +16,7 @@
 "dashboard.stat.terms" = "Terms";
 "dashboard.stat.subjects" = "Subjects";
 "dashboard.empty.title" = "No learning spaces yet";
-"dashboard.empty.body" = "Campuses, terms and subjects arrive in the next update. Then your notes get a home.";
+"dashboard.empty.body" = "Create your first learning space: a university, a language course, anything you are learning.";
 
 /* Claude Code */
 "claude.checking" = "Checking Claude Code…";
@@ -73,3 +73,121 @@
 "settings.data.backupNow" = "Back up now";
 "settings.data.help" = "Everything stays on this Mac. NEUROVA backs up automatically once a day and before every upgrade.";
 "backup.failed" = "Backup failed. Your data is unchanged.";
+
+/* Phase 2: common */
+"common.cancel" = "Cancel";
+"common.save" = "Save";
+"common.ok" = "OK";
+"common.edit" = "Edit…";
+"common.delete" = "Delete";
+"common.more" = "More";
+"common.moveEarlier" = "Move earlier";
+"common.moveLater" = "Move later";
+"list.separator" = ", ";
+"field.name" = "Name";
+"field.title" = "Title";
+"field.color" = "Color";
+"field.icon" = "Icon";
+"nav.spaces" = "Learning spaces";
+"nav.trash" = "Trash";
+"kind.campus" = "Learning space";
+"kind.term" = "Term";
+"kind.subject" = "Subject";
+"kind.lesson" = "Lesson";
+"count.terms" = "terms: %@";
+"count.subjects" = "subjects: %@";
+"count.lessons" = "lessons: %@";
+
+/* Dashboard */
+"dashboard.stat.lessons" = "Lessons";
+"dashboard.upcoming" = "Coming up";
+"dashboard.upcoming.none" = "No upcoming exams. Add exam dates from a subject page.";
+
+/* Campus & term */
+"campus.new" = "New learning space";
+"campus.edit" = "Edit learning space";
+"campus.namePlaceholder" = "e.g. Sharif University, German B2";
+"campus.summary" = "Terms: %1$@ · Subjects: %2$@";
+"term.new" = "New term";
+"term.edit" = "Edit term";
+"term.namePlaceholder" = "e.g. Fall 1405";
+"term.hasDates" = "Set start and end dates";
+"term.start" = "Starts";
+"term.end" = "Ends";
+"term.empty.title" = "Add a term";
+"term.empty.body" = "Terms group your subjects: a semester, a course period, anything that fits.";
+
+/* Subject */
+"subject.new" = "New subject";
+"subject.edit" = "Edit subject";
+"subject.namePlaceholder" = "e.g. اقتصاد کلان, Physics 1";
+"subject.language" = "Notes language";
+"subject.language.mixed" = "Mixed";
+"subject.lessonCount" = "Lessons: %@";
+
+/* Lessons */
+"lesson.section" = "Lessons";
+"lesson.new" = "Add lesson %@";
+"lesson.newTitle" = "New lesson";
+"lesson.edit" = "Edit lesson";
+"lesson.defaultTitle" = "Lesson %@";
+"lesson.number" = "Number";
+"lesson.titlePlaceholder" = "What was this session about?";
+"lesson.suggestedHint" = "Suggested number: %@ (next after your latest lesson)";
+"lesson.numberTaken" = "Lesson %@ already exists. Both will be kept, and you'll see a warning in the library.";
+"lesson.hasDate" = "Lecture date";
+"lesson.date" = "Date";
+"lesson.empty.title" = "No lessons yet";
+"lesson.empty.body" = "Add lessons by hand now. Soon CORTANA will create them from your imported notes.";
+"lesson.duplicates" = "Duplicate lesson numbers: %@. Right-click a lesson to move or edit it.";
+"lesson.duplicateOne" = "Duplicate number";
+"lesson.status.draft" = "Draft";
+"lesson.status.in_review" = "Needs review";
+"lesson.status.published" = "Ready";
+
+/* Exams */
+"exam.section" = "Exams & deadlines";
+"exam.new" = "Add date";
+"exam.edit" = "Edit date";
+"exam.empty" = "No dates yet.";
+"exam.defaultTitle" = "Midterm";
+"exam.titlePlaceholder" = "e.g. Midterm, Final, Homework 3";
+"exam.kind" = "Type";
+"exam.kind.exam" = "Exam";
+"exam.kind.assignment" = "Assignment";
+"exam.kind.event" = "Event";
+"exam.when" = "When";
+"exam.notes" = "Notes";
+"exam.notesPlaceholder" = "Chapters, room, anything to remember";
+"exam.localOnly" = "Saved in NEUROVA only. Nothing is added to your Calendar.";
+"exam.deleteConfirm" = "Delete “%@”?";
+"exam.today" = "Today";
+"exam.tomorrow" = "Tomorrow";
+"exam.inDays" = "In %@ days";
+"exam.past" = "Past";
+
+/* Trash */
+"trash.move" = "Move to Trash";
+"trash.confirmTitle" = "Move “%@” to Trash?";
+"trash.includes" = "Includes %@.";
+"trash.recoverable" = "You can restore it from Trash anytime.";
+"trash.explainer" = "Nothing here is gone yet. Restore anything, or delete it forever.";
+"trash.restore" = "Restore";
+"trash.deleteForever" = "Delete forever";
+"trash.deleteForeverTitle" = "Delete “%@” forever?";
+"trash.deleteForeverBody" = "This also deletes everything inside it. It can't be undone (except by restoring a backup).";
+"trash.empty" = "Empty Trash";
+"trash.emptyConfirmTitle" = "Delete all %@ items in Trash forever?";
+"trash.emptyState.title" = "Trash is empty";
+"trash.emptyState.body" = "Deleted learning spaces, terms, subjects and lessons wait here until you decide.";
+"trash.trashedAt" = "Moved to Trash %@";
+
+/* Errors & validation */
+"validation.emptyName" = "Please enter a name.";
+"validation.tooLong" = "That's too long (max %@ characters).";
+"validation.endBeforeStart" = "The end date is before the start date.";
+"validation.lessonNumber" = "Lesson numbers go from 1 to 999.";
+"error.notFound" = "That item no longer exists.";
+"error.notInTrash" = "Move it to Trash first.";
+"error.saveFailed" = "Couldn't save. Nothing was changed.";
+"error.loadFailed" = "Couldn't load this page.";

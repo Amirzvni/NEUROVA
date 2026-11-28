@@ -34,13 +34,17 @@ final class AppModel {
     var claudeBinaryOverride: String = "" { didSet { persist(.claudeBinaryOverride, claudeBinaryOverride) } }
 
     private(set) var claude = ClaudeStatus()
-    private(set) var counts = HierarchyCounts()
+    private(set) var library = LibrarySnapshot()
+    var route: Route = .dashboard
+    var editor: EditorRoute?
+    var pendingTrash: PendingTrash?
+    var alertMessage: String?
     private(set) var backups: [BackupInfo] = []
     private(set) var openReport: OpenReport?
     private(set) var lastError: String?
 
     private var loadingSettings = false
-    private var countsTask: Task<Void, Never>?
+    private var libraryTask: Task<Void, Never>?
 
     var strings: Strings { Strings(language: language.resolved()) }
 
@@ -61,7 +65,7 @@ final class AppModel {
             openReport = report
             loadSettings(db)
             phase = .ready
-            observeCounts(db)
+            observeLibrary(db)
             await runDailyBackup()
             await refreshClaude()
         } catch StoreError.integrityCheckFailed(let details) {
@@ -90,13 +94,18 @@ final class AppModel {
         catch { Self.log.error("failed to save setting \(key.rawValue, privacy: .public)") }
     }
 
-    private func observeCounts(_ db: AppDatabase) {
-        countsTask?.cancel()
-        countsTask = Task { [weak self] in
+    private func observeLibrary(_ db: AppDatabase) {
+        libraryTask?.cancel()
+        libraryTask = Task { [weak self] in
             do {
-                for try await c in HierarchyRepository(db).observeCounts() { self?.counts = c }
+                for try await snapshot in LibraryRepository(db).observeSnapshot() {
+                    guard let self else { return }
+                    self.library = snapshot
+                    // Leave a campus page whose campus was trashed or deleted.
+                    if case .campus(let id) = self.route, snapshot.campus(id) == nil { self.route = .dashboard }
+                }
             } catch {
-                Self.log.error("counts observation ended")
+                Self.log.error("library observation ended")
             }
         }
     }

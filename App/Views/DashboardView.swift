@@ -1,3 +1,4 @@
+import NeurovaStore
 import SwiftUI
 
 struct DashboardView: View {
@@ -5,11 +6,17 @@ struct DashboardView: View {
     @Environment(\.strings) private var s
 
     var body: some View {
+        let counts = model.library.counts
         ScrollView {
             VStack(alignment: .leading, spacing: Metrics.xl) {
                 hero
-                stats
-                if model.counts.campuses == 0 { emptyState }
+                stats(counts)
+                if counts.campuses == 0 {
+                    EmptyState(title: s("dashboard.empty.title"), message: s("dashboard.empty.body"),
+                               actionTitle: s("campus.new")) { model.presentNewCampus() }
+                } else {
+                    upcoming
+                }
             }
             .padding(Metrics.xxl)
             .frame(maxWidth: 1000)
@@ -41,26 +48,38 @@ struct DashboardView: View {
         .clayCard(tint: Palette.primary)
     }
 
-    private var stats: some View {
+    private func stats(_ counts: HierarchyCounts) -> some View {
         let columns = [GridItem(.adaptive(minimum: 200), spacing: Metrics.l)]
         return LazyVGrid(columns: columns, spacing: Metrics.l) {
-            StatTile(icon: "building.columns.fill", accent: "blue", value: s.number(model.counts.campuses), label: s("dashboard.stat.campuses"))
-            StatTile(icon: "calendar", accent: "sky", value: s.number(model.counts.terms), label: s("dashboard.stat.terms"))
-            StatTile(icon: "book.closed.fill", accent: "teal", value: s.number(model.counts.subjects), label: s("dashboard.stat.subjects"))
+            StatTile(icon: "building.columns.fill", accent: "blue", value: s.number(counts.campuses), label: s("dashboard.stat.campuses"))
+            StatTile(icon: "book.closed.fill", accent: "teal", value: s.number(counts.subjects), label: s("dashboard.stat.subjects"))
+            StatTile(icon: "doc.text.fill", accent: "violet", value: s.number(counts.lessons), label: s("dashboard.stat.lessons"))
             ModelTile()
         }
     }
 
-    private var emptyState: some View {
-        HStack(spacing: Metrics.xl) {
-            MascotView(mood: .thinking).frame(width: 110, height: 110)
-            VStack(alignment: .leading, spacing: Metrics.s) {
-                Text(s("dashboard.empty.title")).nFont(.title).foregroundStyle(Palette.textPrimary)
-                Text(s("dashboard.empty.body")).nFont(.body).foregroundStyle(Palette.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
+    private var upcoming: some View {
+        VStack(alignment: .leading, spacing: Metrics.m) {
+            Text(s("dashboard.upcoming")).nFont(.title).foregroundStyle(Palette.textPrimary)
+            if model.library.upcoming.isEmpty {
+                Text(s("dashboard.upcoming.none")).nFont(.callout).foregroundStyle(Palette.textSecondary)
+            } else {
+                ForEach(model.library.upcoming.prefix(5)) { entry in
+                    HStack(spacing: Metrics.m) {
+                        IconBadge(systemName: "flag.checkered", fill: Palette.coral, lip: Palette.coralLip, size: 36)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(entry.item.title).nFont(.headline).foregroundStyle(Palette.textPrimary)
+                            Text([entry.subjectName, entry.campusName].compactMap { $0 }.joined(separator: " · "))
+                                .nFont(.callout).foregroundStyle(Palette.textSecondary)
+                        }
+                        Spacer()
+                        Text(s.date(entry.item.dueAt)).nFont(.callout).foregroundStyle(Palette.textSecondary)
+                        ExamCountdownChip(item: entry.item)
+                    }
+                }
             }
-            Spacer(minLength: 0)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .clayCard()
     }
 }

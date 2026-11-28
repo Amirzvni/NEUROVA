@@ -32,8 +32,22 @@ struct Strings: Sendable {
         return language == .persian ? PersianText.persianDigits(s) : s
     }
 
+    /// Joins names into a breadcrumb ("Campus › Term › Subject") that keeps its order in both
+    /// LTR and RTL layouts, even when the names themselves are Persian. Each name is wrapped in
+    /// Unicode first-strong isolates so its own direction can't reorder the whole path.
+    func path(_ parts: [String]) -> String {
+        parts.filter { !$0.isEmpty }.map { "\u{2068}\($0)\u{2069}" }.joined(separator: " › ")
+    }
+
+    /// Persian UI uses the Solar Hijri calendar (e.g. ۷ آذر ۱۴۰۵); English uses Gregorian.
+    var calendar: Calendar {
+        var c = Calendar(identifier: language == .persian ? .persian : .gregorian)
+        c.locale = locale
+        return c
+    }
+
     func date(_ date: Date, style: Date.FormatStyle.DateStyle = .abbreviated, time: Date.FormatStyle.TimeStyle = .shortened) -> String {
-        date.formatted(Date.FormatStyle(date: style, time: time).locale(locale))
+        date.formatted(Date.FormatStyle(date: style, time: time, locale: locale, calendar: calendar, timeZone: .current))
     }
 }
 

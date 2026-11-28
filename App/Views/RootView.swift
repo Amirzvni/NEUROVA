@@ -1,18 +1,12 @@
+import NeurovaStore
 import SwiftUI
-
-enum SidebarItem: String, Hashable, CaseIterable, Identifiable {
-    case dashboard, settings
-    var id: String { rawValue }
-    var icon: String { self == .dashboard ? "sparkles" : "gearshape.fill" }
-    var titleKey: String { "nav.\(rawValue)" }
-}
 
 struct RootView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.strings) private var s
-    @State private var selection: SidebarItem? = .dashboard
 
     var body: some View {
+        @Bindable var model = model
         switch model.phase {
         case .loading:
             ProgressView().controlSize(.large).frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -21,13 +15,15 @@ struct RootView: View {
             StartupFailureView(message: message)
         case .ready:
             NavigationSplitView {
-                Sidebar(selection: $selection)
-                    .navigationSplitViewColumnWidth(min: 210, ideal: 230, max: 280)
+                Sidebar()
+                    .navigationSplitViewColumnWidth(min: 220, ideal: 250, max: 320)
             } detail: {
                 VStack(spacing: 0) {
                     Group {
-                        switch selection ?? .dashboard {
+                        switch model.route {
                         case .dashboard: DashboardView()
+                        case .campus(let id): CampusView(campusId: id).id(id)
+                        case .trash: TrashView()
                         case .settings: SettingsView()
                         }
                     }
@@ -36,16 +32,39 @@ struct RootView: View {
                 }
                 .background(Palette.background)
             }
+            .sheet(item: $model.editor) { route in
+                EditorSheet(route: route)
+                    .environment(\.strings, s)
+                    .environment(\.locale, s.locale)
+                    .environment(\.calendar, s.calendar)
+                    .environment(\.layoutDirection, s.language.isRightToLeft ? .rightToLeft : .leftToRight)
+            }
+            .confirmationDialog(
+                model.pendingTrash.map { s("trash.confirmTitle", $0.name) } ?? "",
+                isPresented: Binding(get: { model.pendingTrash != nil }, set: { if !$0 { model.pendingTrash = nil } }),
+                titleVisibility: .visible,
+                presenting: model.pendingTrash
+            ) { pending in
+                Button(s("trash.move"), role: .destructive) { model.confirmTrash(pending) }
+                Button(s("common.cancel"), role: .cancel) { model.pendingTrash = nil }
+            } message: { pending in
+                Text(model.trashMessage(pending))
+            }
+            .alert(model.alertMessage ?? "",
+                   isPresented: Binding(get: { model.alertMessage != nil }, set: { if !$0 { model.alertMessage = nil } })) {
+                Button(s("common.ok")) { model.alertMessage = nil }
+            }
         }
     }
 }
 
 struct Sidebar: View {
-    @Binding var selection: SidebarItem?
+    @Environment(AppModel.self) private var model
     @Environment(\.strings) private var s
 
     var body: some View {
-        List(selection: $selection) {
+        let selection = Binding<Route?>(get: { model.route }, set: { if let r = $0 { model.route = r } })
+        List(selection: selection) {
             HStack(spacing: 10) {
                 LogoMark().frame(width: 34, height: 34)
                 Text("NEUROVA")
@@ -56,14 +75,51 @@ struct Sidebar: View {
             .padding(.vertical, 10)
             .selectionDisabled()
 
-            ForEach(SidebarItem.allCases) { item in
-                Label { Text(s(item.titleKey)).nFont(.headline) } icon: {
-                    Image(systemName: item.icon).foregroundStyle(Palette.primary)
+            row(s("nav.dashboard"), icon: "sparkles", color: Palette.primary).tag(Route.dashboard)
+
+            Section {
+                ForEach(model.library.campuses) { node in
+                    let colors = Palette.accent(named: node.campus.color)
+                    Label {
+                        Text(node.campus.name).nFont(.headline).lineLimit(1)
+                    } icon: {
+                        Image(systemName: node.campus.icon).foregroundStyle(colors.fill)
+                    }
+                    .tag(Route.campus(node.id))
+                    .contextMenu {
+                        Button(s("common.edit")) { model.editor = .campus(node.campus, isNew: false) }
+                        Button(s("trash.move"), role: .destructive) {
+                            model.requestTrash(.campus, id: node.id, name: node.campus.name)
+                        }
+                    }
                 }
-                .tag(item)
+                .onMove { model.moveCampuses(from: $0, to: $1) }
+
+                Button { model.presentNewCampus() } label: {
+                    Label { Text(s("campus.new")).nFont(.callout) } icon: { Image(systemName: "plus.circle.fill") }
+                        .foregroundStyle(Palette.primary)
+                }
+                .buttonStyle(.plain)
+                .selectionDisabled()
+            } header: {
+                Text(s("nav.spaces")).nFont(.caption)
+            }
+
+            Section {
+                row(s("nav.trash"), icon: "trash.fill", color: Palette.textSecondary)
+                    .badge(model.library.trashCount)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(s("nav.trash"))
+                    .accessibilityValue(s.number(model.library.trashCount))
+                    .tag(Route.trash)
+                row(s("nav.settings"), icon: "gearshape.fill", color: Palette.textSecondary).tag(Route.settings)
             }
         }
         .listStyle(.sidebar)
+    }
+
+    private func row(_ title: String, icon: String, color: Color) -> some View {
+        Label { Text(title).nFont(.headline) } icon: { Image(systemName: icon).foregroundStyle(color) }
     }
 }
 
@@ -100,5 +156,32 @@ struct StartupFailureView: View {
         .padding(Metrics.xxl)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Palette.background)
+    }
+}
+
+/// Shared empty-state block: mascot + title + body + optional action.
+struct EmptyState: View {
+    var mood: MascotView.Mood = .thinking
+    var title: String
+    var message: String
+    var actionTitle: String?
+    var action: (() -> Void)?
+
+    var body: some View {
+        HStack(spacing: Metrics.xl) {
+            MascotView(mood: mood).frame(width: 110, height: 110)
+            VStack(alignment: .leading, spacing: Metrics.s) {
+                Text(title).nFont(.title).foregroundStyle(Palette.textPrimary)
+                Text(message).nFont(.body).foregroundStyle(Palette.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let actionTitle, let action {
+                    Button(action: action) { Label(actionTitle, systemImage: "plus") }
+                        .buttonStyle(ClayButtonStyle())
+                        .padding(.top, Metrics.s)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .clayCard()
     }
 }

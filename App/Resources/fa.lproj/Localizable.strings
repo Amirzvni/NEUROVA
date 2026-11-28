@@ -16,7 +16,7 @@
 "dashboard.stat.terms" = "ترم‌ها";
 "dashboard.stat.subjects" = "درس‌ها";
 "dashboard.empty.title" = "هنوز فضای یادگیری نداری";
-"dashboard.empty.body" = "دانشگاه‌ها، ترم‌ها و درس‌ها توی آپدیت بعدی میان. بعدش جزوه‌هات یه خونه پیدا می‌کنن.";
+"dashboard.empty.body" = "اولین فضای یادگیری‌ات رو بساز: یه دانشگاه، یه دوره‌ی زبان، هر چی که داری یاد می‌گیری.";
 
 /* Claude Code */
 "claude.checking" = "در حال بررسی Claude Code…";
@@ -73,3 +73,121 @@
 "settings.data.backupNow" = "الان پشتیبان بگیر";
 "settings.data.help" = "همه‌چیز روی همین مک می‌مونه. نوروا روزی یه بار و قبل از هر ارتقا خودکار پشتیبان می‌گیره.";
 "backup.failed" = "پشتیبان‌گیری ناموفق بود. داده‌هات دست‌نخورده‌ست.";
+
+/* Phase 2: common */
+"common.cancel" = "انصراف";
+"common.save" = "ذخیره";
+"common.ok" = "باشه";
+"common.edit" = "ویرایش…";
+"common.delete" = "حذف";
+"common.more" = "بیشتر";
+"common.moveEarlier" = "بردن به قبل";
+"common.moveLater" = "بردن به بعد";
+"list.separator" = "، ";
+"field.name" = "نام";
+"field.title" = "عنوان";
+"field.color" = "رنگ";
+"field.icon" = "آیکون";
+"nav.spaces" = "فضاهای یادگیری";
+"nav.trash" = "سطل زباله";
+"kind.campus" = "فضای یادگیری";
+"kind.term" = "ترم";
+"kind.subject" = "درس";
+"kind.lesson" = "جلسه";
+"count.terms" = "%@ ترم";
+"count.subjects" = "%@ درس";
+"count.lessons" = "%@ جلسه";
+
+/* Dashboard */
+"dashboard.stat.lessons" = "جلسه‌ها";
+"dashboard.upcoming" = "پیش رو";
+"dashboard.upcoming.none" = "امتحانی در پیش نیست. تاریخ امتحان‌ها رو از صفحه‌ی هر درس اضافه کن.";
+
+/* Campus & term */
+"campus.new" = "فضای یادگیری جدید";
+"campus.edit" = "ویرایش فضای یادگیری";
+"campus.namePlaceholder" = "مثلاً دانشگاه شریف، آلمانی B2";
+"campus.summary" = "%1$@ ترم · %2$@ درس";
+"term.new" = "ترم جدید";
+"term.edit" = "ویرایش ترم";
+"term.namePlaceholder" = "مثلاً پاییز ۱۴۰۵";
+"term.hasDates" = "تاریخ شروع و پایان داره";
+"term.start" = "شروع";
+"term.end" = "پایان";
+"term.empty.title" = "یه ترم اضافه کن";
+"term.empty.body" = "ترم‌ها درس‌هات رو دسته‌بندی می‌کنن: یه نیم‌سال، یه دوره، هر چی که جور باشه.";
+
+/* Subject */
+"subject.new" = "درس جدید";
+"subject.edit" = "ویرایش درس";
+"subject.namePlaceholder" = "مثلاً اقتصاد کلان، فیزیک ۱";
+"subject.language" = "زبان جزوه‌ها";
+"subject.language.mixed" = "ترکیبی";
+"subject.lessonCount" = "%@ جلسه";
+
+/* Lessons */
+"lesson.section" = "جلسه‌ها";
+"lesson.new" = "افزودن جلسه‌ی %@";
+"lesson.newTitle" = "جلسه‌ی جدید";
+"lesson.edit" = "ویرایش جلسه";
+"lesson.defaultTitle" = "جلسه‌ی %@";
+"lesson.number" = "شماره";
+"lesson.titlePlaceholder" = "این جلسه درباره‌ی چی بود؟";
+"lesson.suggestedHint" = "شماره‌ی پیشنهادی: %@ (بعد از آخرین جلسه‌ات)";
+"lesson.numberTaken" = "جلسه‌ی %@ از قبل هست. هر دو نگه داشته می‌شن و توی فهرست یه هشدار می‌بینی.";
+"lesson.hasDate" = "تاریخ کلاس";
+"lesson.date" = "تاریخ";
+"lesson.empty.title" = "هنوز جلسه‌ای نداری";
+"lesson.empty.body" = "فعلاً جلسه‌ها رو دستی اضافه کن. به‌زودی کورتانا از جزوه‌هایی که وارد می‌کنی خودش می‌سازدشون.";
+"lesson.duplicates" = "شماره‌ی تکراری: %@. روی جلسه راست‌کلیک کن تا جابه‌جاش یا ویرایشش کنی.";
+"lesson.duplicateOne" = "شماره‌ی تکراری";
+"lesson.status.draft" = "پیش‌نویس";
+"lesson.status.in_review" = "نیاز به بررسی";
+"lesson.status.published" = "آماده";
+
+/* Exams */
+"exam.section" = "امتحان‌ها و مهلت‌ها";
+"exam.new" = "افزودن تاریخ";
+"exam.edit" = "ویرایش تاریخ";
+"exam.empty" = "هنوز تاریخی نیست.";
+"exam.defaultTitle" = "میان‌ترم";
+"exam.titlePlaceholder" = "مثلاً میان‌ترم، پایان‌ترم، تمرین ۳";
+"exam.kind" = "نوع";
+"exam.kind.exam" = "امتحان";
+"exam.kind.assignment" = "تکلیف";
+"exam.kind.event" = "رویداد";
+"exam.when" = "زمان";
+"exam.notes" = "یادداشت";
+"exam.notesPlaceholder" = "فصل‌ها، کلاس، هر چی باید یادت بمونه";
+"exam.localOnly" = "فقط توی نوروا ذخیره می‌شه. چیزی به تقویمت اضافه نمی‌شه.";
+"exam.deleteConfirm" = "«%@» حذف بشه؟";
+"exam.today" = "امروز";
+"exam.tomorrow" = "فردا";
+"exam.inDays" = "%@ روز دیگه";
+"exam.past" = "گذشته";
+
+/* Trash */
+"trash.move" = "انتقال به سطل زباله";
+"trash.confirmTitle" = "«%@» بره توی سطل زباله؟";
+"trash.includes" = "شامل %@.";
+"trash.recoverable" = "هر وقت خواستی می‌تونی از سطل زباله برش گردونی.";
+"trash.explainer" = "چیزی اینجا هنوز پاک نشده. می‌تونی برگردونیش یا برای همیشه حذفش کنی.";
+"trash.restore" = "بازگردانی";
+"trash.deleteForever" = "حذف برای همیشه";
+"trash.deleteForeverTitle" = "«%@» برای همیشه حذف بشه؟";
+"trash.deleteForeverBody" = "هر چی داخلش هست هم حذف می‌شه و برگشت‌پذیر نیست (مگر با نسخه‌ی پشتیبان).";
+"trash.empty" = "خالی کردن سطل زباله";
+"trash.emptyConfirmTitle" = "همه‌ی %@ مورد سطل زباله برای همیشه حذف بشن؟";
+"trash.emptyState.title" = "سطل زباله خالیه";
+"trash.emptyState.body" = "فضاها، ترم‌ها، درس‌ها و جلسه‌های حذف‌شده اینجا منتظر تصمیم تو می‌مونن.";
+"trash.trashedAt" = "انتقال به سطل زباله: %@";
+
+/* Errors & validation */
+"validation.emptyName" = "یه اسم وارد کن.";
+"validation.tooLong" = "خیلی طولانیه (حداکثر %@ حرف).";
+"validation.endBeforeStart" = "تاریخ پایان قبل از تاریخ شروعه.";
+"validation.lessonNumber" = "شماره‌ی جلسه باید بین ۱ تا ۹۹۹ باشه.";
+"error.notFound" = "این مورد دیگه وجود نداره.";
+"error.notInTrash" = "اول بفرستش توی سطل زباله.";
+"error.saveFailed" = "ذخیره نشد. چیزی تغییر نکرد.";
+"error.loadFailed" = "این صفحه بارگذاری نشد.";

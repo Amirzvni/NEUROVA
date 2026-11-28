@@ -37,6 +37,7 @@ struct LocalizedRoot<Content: View>: View {
             .environment(model)
             .environment(\.strings, strings)
             .environment(\.locale, strings.locale)
+            .environment(\.calendar, strings.calendar)
             .environment(\.layoutDirection, strings.language.isRightToLeft ? .rightToLeft : .leftToRight)
             .preferredColorScheme(model.appearance == .light ? .light : model.appearance == .dark ? .dark : nil)
             .tint(Palette.primary)
