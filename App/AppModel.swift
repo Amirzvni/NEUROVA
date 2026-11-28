@@ -1,0 +1,225 @@
+import ClaudeEngine
+import Foundation
+import NeurovaDomain
+import NeurovaStore
+import Observation
+import os
+
+/// Claude Code connection state as shown in the UI.
+struct ClaudeStatus: Equatable {
+    enum State: Equatable { case unknown, checking, notInstalled, notLoggedIn, ready, error(String) }
+    var state: State = .unknown
+    var executablePath: String?
+    var version: String?
+    var auth: ClaudeAuthStatus?
+}
+
+/// App-wide state and the bridge between SwiftUI and NeurovaKit services.
+/// Heavy work (DB open, backups, process calls) always runs off the main actor.
+@MainActor @Observable
+final class AppModel {
+    enum Phase: Equatable { case loading, ready, failed(String) }
+
+    private static let log = Logger(subsystem: "app.neurova", category: "app")
+
+    private(set) var phase: Phase = .loading
+    private(set) var database: AppDatabase?
+    let paths: AppPaths?
+
+    var language: AppLanguage = .system { didSet { persist(.language, language) } }
+    var appearance: AppAppearance = .system { didSet { persist(.appearance, appearance) } }
+    private(set) var selectedModel = ModelCatalog.preferredDefault
+    private(set) var modelValidations: [String: ModelValidation] = [:]
+    private(set) var validatingModel: String?
+    var claudeBinaryOverride: String = "" { didSet { persist(.claudeBinaryOverride, claudeBinaryOverride) } }
+
+    private(set) var claude = ClaudeStatus()
+    private(set) var counts = HierarchyCounts()
+    private(set) var backups: [BackupInfo] = []
+    private(set) var openReport: OpenReport?
+    private(set) var lastError: String?
+
+    private var loadingSettings = false
+    private var countsTask: Task<Void, Never>?
+
+    var strings: Strings { Strings(language: language.resolved()) }
+
+    init(paths: AppPaths? = try? AppPaths.standard()) {
+        self.paths = paths
+    }
+
+    // MARK: Startup
+
+    func bootstrap() async {
+        guard phase == .loading else { return }
+        guard let paths else { phase = .failed("Application Support is unavailable."); return }
+        do {
+            let (db, report) = try await Task.detached(priority: .userInitiated) {
+                try AppDatabase.open(paths: paths)
+            }.value
+            database = db
+            openReport = report
+            loadSettings(db)
+            phase = .ready
+            observeCounts(db)
+            await runDailyBackup()
+            await refreshClaude()
+        } catch StoreError.integrityCheckFailed(let details) {
+            Self.log.error("integrity check failed: \(details, privacy: .private)")
+            phase = .failed(strings("startup.corrupt"))
+        } catch {
+            Self.log.error("database open failed: \(String(describing: error), privacy: .private)")
+            phase = .failed(strings("startup.failed"))
+        }
+    }
+
+    private func loadSettings(_ db: AppDatabase) {
+        loadingSettings = true
+        defer { loadingSettings = false }
+        let repo = SettingsRepository(db)
+        language = (try? repo.value(.language, as: AppLanguage.self)) ?? .system
+        appearance = (try? repo.value(.appearance, as: AppAppearance.self)) ?? .system
+        selectedModel = (try? repo.value(.selectedModel, as: String.self)) ?? ModelCatalog.preferredDefault
+        modelValidations = (try? repo.value(.modelValidations, as: [String: ModelValidation].self)) ?? [:]
+        claudeBinaryOverride = (try? repo.value(.claudeBinaryOverride, as: String.self)) ?? ""
+    }
+
+    private func persist<T: Codable & Sendable>(_ key: SettingKey, _ value: T) {
+        guard !loadingSettings, let database else { return }
+        do { try SettingsRepository(database).set(key, value) }
+        catch { Self.log.error("failed to save setting \(key.rawValue, privacy: .public)") }
+    }
+
+    private func observeCounts(_ db: AppDatabase) {
+        countsTask?.cancel()
+        countsTask = Task { [weak self] in
+            do {
+                for try await c in HierarchyRepository(db).observeCounts() { self?.counts = c }
+            } catch {
+                Self.log.error("counts observation ended")
+            }
+        }
+    }
+
+    // MARK: Backups
+
+    func runDailyBackup() async {
+        guard let database, let paths else { return }
+        let manager = BackupManager(directory: paths.backups)
+        do {
+            _ = try await Task.detached(priority: .utility) { try manager.backupIfNeeded(from: database.writer) }.value
+        } catch {
+            lastError = strings("backup.failed")
+        }
+        backups = manager.list()
+    }
+
+    func backupNow() async {
+        guard let database, let paths else { return }
+        let manager = BackupManager(directory: paths.backups)
+        do {
+            _ = try await Task.detached(priority: .userInitiated) {
+                try manager.backup(from: database.writer, reason: .manual)
+            }.value
+            lastError = nil
+        } catch {
+            lastError = strings("backup.failed")
+        }
+        backups = manager.list()
+    }
+
+    // MARK: Claude Code
+
+    var engine: ClaudeEngine? {
+        ClaudeLocator.locate(override: claudeBinaryOverride.isEmpty ? nil : claudeBinaryOverride)
+            .map { ClaudeEngine(executable: $0) }
+    }
+
+    var jobsDirectory: URL {
+        (paths?.jobs ?? FileManager.default.temporaryDirectory).appendingPathComponent("probe", isDirectory: true)
+    }
+
+    func refreshClaude() async {
+        guard let engine else {
+            claude = ClaudeStatus(state: .notInstalled)
+            return
+        }
+        claude.state = .checking
+        claude.executablePath = engine.executable.path
+        do {
+            async let version = engine.version()
+            async let auth = engine.authStatus()
+            let (v, a) = try await (version, auth)
+            claude = ClaudeStatus(state: a.loggedIn ? .ready : .notLoggedIn,
+                                  executablePath: engine.executable.path, version: v, auth: a)
+        } catch ClaudeFailure.notInstalled {
+            claude = ClaudeStatus(state: .notInstalled)
+        } catch {
+            claude.state = .error(strings("claude.statusError"))
+        }
+        if claude.state == .ready, modelValidations[selectedModel]?.isFresh() != true {
+            _ = await validate(model: selectedModel, select: false)
+        }
+    }
+
+    var selectedModelValidation: ModelValidation? { modelValidations[selectedModel] }
+
+    /// Probes a model. When `select` is true the model becomes the default only if the probe succeeds;
+    /// otherwise the previous model is kept and the reason is shown.
+    @discardableResult
+    func validate(model: String, select: Bool) async -> Bool {
+        let model = model.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard ClaudeArguments.isValidModelId(model) else {
+            record(ModelValidation(modelId: model, available: false, message: strings("model.malformed"), checkedAt: .now))
+            return false
+        }
+        guard let engine else {
+            record(ModelValidation(modelId: model, available: false, message: strings("claude.notInstalled"), checkedAt: .now))
+            return false
+        }
+        validatingModel = model
+        defer { validatingModel = nil }
+        let outcome = await engine.probeModel(model, workingDirectory: jobsDirectory)
+        let validation: ModelValidation
+        switch outcome {
+        case .success:
+            validation = ModelValidation(modelId: model, available: true, message: nil, checkedAt: .now)
+        case .failure(let failure):
+            validation = ModelValidation(modelId: model, available: false, message: describe(failure), checkedAt: .now)
+        }
+        record(validation)
+        if select, validation.available {
+            selectedModel = model
+            persist(.selectedModel, model)
+        }
+        return validation.available
+    }
+
+    private func record(_ v: ModelValidation) {
+        guard !v.modelId.isEmpty, ClaudeArguments.isValidModelId(v.modelId) else {
+            lastError = v.message
+            return
+        }
+        modelValidations[v.modelId] = v
+        persist(.modelValidations, modelValidations)
+    }
+
+    /// Plain-language explanation of an engine failure.
+    func describe(_ failure: ClaudeFailure) -> String {
+        switch failure {
+        case .notInstalled: strings("claude.notInstalled")
+        case .notLoggedIn: strings("claude.notLoggedIn")
+        case .usageLimited(let reset):
+            reset.map { strings("claude.usageLimitedUntil", strings.date($0)) } ?? strings("claude.usageLimited")
+        case .modelUnavailable: strings("model.unavailable")
+        case .offline: strings("claude.offline")
+        case .timeout: strings("claude.timeout")
+        case .crashed: strings("claude.crashed")
+        case .invalidOutput: strings("claude.invalidOutput")
+        case .cancelled: strings("claude.cancelled")
+        case .apiError(_, let message): strings("claude.apiError", String(message.prefix(160)))
+        case .policyViolation: strings("claude.policyViolation")
+        case .invalidRequest: strings("claude.invalidOutput")
+        }
+    }
+}

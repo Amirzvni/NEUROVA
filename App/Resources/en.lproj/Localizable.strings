@@ -1,0 +1,75 @@
+/* Navigation */
+"nav.dashboard" = "Home";
+"nav.settings" = "Settings";
+
+/* Startup */
+"startup.title" = "NEUROVA couldn't open your library";
+"startup.corrupt" = "The database failed its integrity check, so NEUROVA did not touch it. Your daily backups are in the backups folder. Restoring will be offered here in a future update.";
+"startup.failed" = "Something went wrong while opening your data. Nothing was changed.";
+
+/* Dashboard */
+"dashboard.greeting.morning" = "Good morning!";
+"dashboard.greeting.afternoon" = "Good afternoon!";
+"dashboard.greeting.evening" = "Good evening!";
+"dashboard.subtitle" = "I'm CORTANA. Bring me your notes and I'll turn them into lessons you'll actually enjoy reading.";
+"dashboard.stat.campuses" = "Learning spaces";
+"dashboard.stat.terms" = "Terms";
+"dashboard.stat.subjects" = "Subjects";
+"dashboard.empty.title" = "No learning spaces yet";
+"dashboard.empty.body" = "Campuses, terms and subjects arrive in the next update. Then your notes get a home.";
+
+/* Claude Code */
+"claude.checking" = "Checking Claude Code…";
+"claude.ready" = "CORTANA is ready";
+"claude.notLoggedInShort" = "Claude Code needs login";
+"claude.notInstalledShort" = "Claude Code not found";
+"claude.statusError" = "Couldn't read Claude Code status";
+"claude.notInstalled" = "Claude Code isn't installed or couldn't be found. Install it, or set its path below.";
+"claude.notLoggedIn" = "Claude Code isn't logged in. Run `claude` in Terminal and log in with your Claude account.";
+"claude.usageLimited" = "Your Claude usage limit is reached. Work stays queued and resumes later.";
+"claude.usageLimitedUntil" = "Your Claude usage limit is reached until %@. Work stays queued.";
+"claude.offline" = "Can't reach Claude right now. Check your internet connection.";
+"claude.timeout" = "Claude took too long and the task was stopped safely.";
+"claude.crashed" = "Claude Code stopped unexpectedly. The task can be retried.";
+"claude.invalidOutput" = "Claude's reply wasn't in the expected format.";
+"claude.cancelled" = "Cancelled.";
+"claude.apiError" = "Claude returned an error: %@";
+"claude.policyViolation" = "Blocked: Claude Code started with permissions NEUROVA didn't allow.";
+
+/* Models */
+"model.malformed" = "That doesn't look like a model name.";
+"model.unavailable" = "This model isn't available in your Claude Code installation or plan.";
+"model.unchecked" = "Not checked yet";
+"model.available" = "Available";
+"model.unavailableShort" = "Unavailable";
+"model.keptPrevious" = "%1$@ couldn't be used, so your previous model is kept. %2$@";
+
+/* Settings */
+"settings.general" = "General";
+"settings.language" = "Language";
+"settings.language.system" = "System";
+"settings.appearance" = "Appearance";
+"settings.appearance.system" = "System";
+"settings.appearance.light" = "Light";
+"settings.appearance.dark" = "Dark";
+"settings.engine" = "CORTANA engine";
+"settings.engine.refresh" = "Refresh";
+"settings.engine.path" = "Claude Code";
+"settings.engine.version" = "Version";
+"settings.engine.account" = "Account";
+"settings.engine.expires" = "Login expires";
+"settings.engine.model" = "Model";
+"settings.engine.modelPlaceholder" = "Model id or alias";
+"settings.engine.suggestions" = "Suggestions";
+"settings.engine.validate" = "Check & use";
+"settings.engine.modelHelp" = "NEUROVA checks every model with a tiny test request before using it. CORTANA stays the same whichever model you pick.";
+"settings.engine.override" = "Custom Claude Code path";
+"settings.engine.choose" = "Choose…";
+"settings.engine.security" = "CORTANA runs Claude Code with every tool switched off: no shell, no file editing, no web, no plugins. Your notes are only sent when you start a task.";
+"settings.data" = "Your data";
+"settings.data.reveal" = "Show in Finder";
+"settings.data.backups" = "%@ backups";
+"settings.data.latest" = "Latest: %@";
+"settings.data.backupNow" = "Back up now";
+"settings.data.help" = "Everything stays on this Mac. NEUROVA backs up automatically once a day and before every upgrade.";
+"backup.failed" = "Backup failed. Your data is unchanged.";

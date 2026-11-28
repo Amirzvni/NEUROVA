@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  NEUROVA is intentionally NOT App Sandboxed: it must launch the user's own `claude` binary,
+  which needs ~/.claude for its login. Least privilege is enforced by ClaudeEngine
+  (tools disabled, restricted mode, no MCP/settings, per-job directories) and Hardened Runtime.
+  No Hardened Runtime exceptions are granted.
+-->
+<plist version="1.0">
+<dict/>
+</plist>

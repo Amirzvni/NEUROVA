@@ -1,0 +1,75 @@
+/* Navigation */
+"nav.dashboard" = "خانه";
+"nav.settings" = "تنظیمات";
+
+/* Startup */
+"startup.title" = "نوروا نتونست کتابخونه‌ات رو باز کنه";
+"startup.corrupt" = "پایگاه داده توی بررسی سلامت رد شد، برای همین نوروا بهش دست نزد. نسخه‌های پشتیبان روزانه توی پوشه‌ی backups هستن. گزینه‌ی بازگردانی توی نسخه‌های بعدی همین‌جا اضافه می‌شه.";
+"startup.failed" = "موقع باز کردن داده‌هات یه مشکلی پیش اومد. چیزی تغییر نکرد.";
+
+/* Dashboard */
+"dashboard.greeting.morning" = "صبح بخیر!";
+"dashboard.greeting.afternoon" = "ظهر بخیر!";
+"dashboard.greeting.evening" = "عصر بخیر!";
+"dashboard.subtitle" = "من کورتانام. جزوه‌هات رو بیار، تبدیلشون می‌کنم به درس‌هایی که از خوندنشون لذت ببری.";
+"dashboard.stat.campuses" = "فضاهای یادگیری";
+"dashboard.stat.terms" = "ترم‌ها";
+"dashboard.stat.subjects" = "درس‌ها";
+"dashboard.empty.title" = "هنوز فضای یادگیری نداری";
+"dashboard.empty.body" = "دانشگاه‌ها، ترم‌ها و درس‌ها توی آپدیت بعدی میان. بعدش جزوه‌هات یه خونه پیدا می‌کنن.";
+
+/* Claude Code */
+"claude.checking" = "در حال بررسی Claude Code…";
+"claude.ready" = "کورتانا آماده‌ست";
+"claude.notLoggedInShort" = "Claude Code باید لاگین بشه";
+"claude.notInstalledShort" = "Claude Code پیدا نشد";
+"claude.statusError" = "وضعیت Claude Code خونده نشد";
+"claude.notInstalled" = "Claude Code نصب نیست یا پیدا نشد. نصبش کن یا مسیرش رو پایین وارد کن.";
+"claude.notLoggedIn" = "Claude Code لاگین نیست. توی ترمینال `claude` رو اجرا کن و با حساب Claude وارد شو.";
+"claude.usageLimited" = "سقف استفاده‌ات از Claude پر شده. کارها توی صف می‌مونن و بعداً ادامه پیدا می‌کنن.";
+"claude.usageLimitedUntil" = "سقف استفاده از Claude تا %@ پر شده. کارها توی صف می‌مونن.";
+"claude.offline" = "الان به Claude دسترسی نیست. اینترنتت رو چک کن.";
+"claude.timeout" = "Claude خیلی طولش داد و کار با خیال راحت متوقف شد.";
+"claude.crashed" = "Claude Code یهو بسته شد. می‌شه دوباره امتحانش کرد.";
+"claude.invalidOutput" = "جواب Claude فرمت درستی نداشت.";
+"claude.cancelled" = "لغو شد.";
+"claude.apiError" = "Claude خطا داد: %@";
+"claude.policyViolation" = "مسدود شد: Claude Code با دسترسی‌هایی اجرا شد که نوروا اجازه نداده بود.";
+
+/* Models */
+"model.malformed" = "این شبیه اسم مدل نیست.";
+"model.unavailable" = "این مدل توی Claude Code یا پلن تو در دسترس نیست.";
+"model.unchecked" = "هنوز بررسی نشده";
+"model.available" = "در دسترس";
+"model.unavailableShort" = "در دسترس نیست";
+"model.keptPrevious" = "%1$@ قابل استفاده نبود، برای همین مدل قبلی سر جاش موند. %2$@";
+
+/* Settings */
+"settings.general" = "عمومی";
+"settings.language" = "زبان";
+"settings.language.system" = "سیستم";
+"settings.appearance" = "ظاهر";
+"settings.appearance.system" = "سیستم";
+"settings.appearance.light" = "روشن";
+"settings.appearance.dark" = "تیره";
+"settings.engine" = "موتور کورتانا";
+"settings.engine.refresh" = "بررسی دوباره";
+"settings.engine.path" = "Claude Code";
+"settings.engine.version" = "نسخه";
+"settings.engine.account" = "حساب";
+"settings.engine.expires" = "انقضای ورود";
+"settings.engine.model" = "مدل";
+"settings.engine.modelPlaceholder" = "شناسه یا نام مدل";
+"settings.engine.suggestions" = "پیشنهادها";
+"settings.engine.validate" = "بررسی و استفاده";
+"settings.engine.modelHelp" = "نوروا هر مدل رو قبل از استفاده با یه درخواست کوچیک تست می‌کنه. کورتانا با هر مدلی همون کورتاناست.";
+"settings.engine.override" = "مسیر دلخواه Claude Code";
+"settings.engine.choose" = "انتخاب…";
+"settings.engine.security" = "کورتانا Claude Code رو با همه‌ی ابزارهای خاموش اجرا می‌کنه: بدون شِل، بدون ویرایش فایل، بدون وب، بدون افزونه. جزوه‌هات فقط وقتی فرستاده می‌شن که خودت کاری رو شروع کنی.";
+"settings.data" = "داده‌های تو";
+"settings.data.reveal" = "نمایش در Finder";
+"settings.data.backups" = "%@ نسخه‌ی پشتیبان";
+"settings.data.latest" = "آخرین: %@";
+"settings.data.backupNow" = "الان پشتیبان بگیر";
+"settings.data.help" = "همه‌چیز روی همین مک می‌مونه. نوروا روزی یه بار و قبل از هر ارتقا خودکار پشتیبان می‌گیره.";
+"backup.failed" = "پشتیبان‌گیری ناموفق بود. داده‌هات دست‌نخورده‌ست.";

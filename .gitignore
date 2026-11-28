@@ -21,3 +21,6 @@ Fixtures-private/
 *.p12
 *.mobileprovision
 .claude/settings.local.json
+
+# Release artifacts
+dist/
