@@ -143,6 +143,119 @@ public final class AppDatabase: Sendable {
             }
             try db.create(index: "calendar_item_due", on: "calendar_item", columns: ["due_at"])
         }
+        m.registerMigration("v3_import_pipeline") { db in
+            // Originals and their derived renders. Paths are relative to the data root.
+            try db.create(table: "source_document") { t in
+                t.primaryKey("id", .text)
+                t.column("sha256", .text).notNull().unique()
+                t.column("format", .text).notNull()
+                t.column("original_filename", .text).notNull()
+                t.column("byte_size", .integer).notNull()
+                t.column("page_count", .integer).notNull()
+                t.column("stored_path", .text).notNull()
+                t.column("imported_at", .datetime).notNull()
+            }
+            try db.create(table: "source_page") { t in
+                t.primaryKey("id", .text)
+                t.column("document_id", .text).notNull().indexed().references("source_document", onDelete: .cascade)
+                t.column("page_index", .integer).notNull()
+                t.column("width_pt", .double).notNull()
+                t.column("height_pt", .double).notNull()
+                t.column("phash", .integer)
+                t.column("text_layer", .text)
+                t.column("overview_path", .text)
+                t.uniqueKey(["document_id", "page_index"])
+            }
+            try db.create(table: "source_segment") { t in
+                t.primaryKey("id", .text)
+                t.column("page_id", .text).notNull().indexed().references("source_page", onDelete: .cascade)
+                t.column("segment_index", .integer).notNull()
+                t.column("rect_x", .double).notNull()
+                t.column("rect_y", .double).notNull()
+                t.column("rect_w", .double).notNull()
+                t.column("rect_h", .double).notNull()
+                t.column("render_path", .text).notNull()
+                t.column("pixel_w", .integer).notNull()
+                t.column("pixel_h", .integer).notNull()
+                t.uniqueKey(["page_id", "segment_index"])
+            }
+            // Persistent work queue. Steps are idempotent: a step's output is committed together with its status.
+            try db.create(table: "agent_task") { t in
+                t.primaryKey("id", .text)
+                t.column("kind", .text).notNull()
+                t.column("title", .text).notNull()
+                t.column("status", .text).notNull()
+                t.column("priority", .integer).notNull().defaults(to: 0)
+                t.column("progress", .double).notNull().defaults(to: 0)
+                t.column("payload_json", .text).notNull().defaults(to: "{}")
+                t.column("next_action", .text)
+                t.column("last_error", .text)
+                t.column("attempts", .integer).notNull().defaults(to: 0)
+                t.column("not_before", .datetime)
+                t.column("idempotency_key", .text).notNull().unique()
+                t.column("created_at", .datetime).notNull()
+                t.column("updated_at", .datetime).notNull()
+                t.column("completed_at", .datetime)
+            }
+            try db.create(table: "agent_task_step") { t in
+                t.primaryKey("id", .text)
+                t.column("task_id", .text).notNull().indexed().references("agent_task", onDelete: .cascade)
+                t.column("key", .text).notNull()
+                t.column("status", .text).notNull()
+                t.column("attempts", .integer).notNull().defaults(to: 0)
+                t.column("error", .text)
+                t.column("started_at", .datetime)
+                t.column("completed_at", .datetime)
+                t.uniqueKey(["task_id", "key"])
+            }
+            try db.create(table: "import_item") { t in
+                t.primaryKey("id", .text)
+                t.column("document_id", .text).indexed().references("source_document")
+                t.column("task_id", .text).references("agent_task", onDelete: .setNull)
+                t.column("status", .text).notNull()
+                t.column("display_name", .text).notNull()
+                t.column("source_path", .text)                 // user file to ingest (only until ingested)
+                t.column("pasted_text", .text)                 // pasted text to ingest (only until ingested)
+                t.column("suggestion_json", .text)
+                t.column("destination_json", .text)
+                t.column("duplicate_of_import_id", .text)
+                t.column("near_duplicates_json", .text)
+                t.column("duplicate_acknowledged", .boolean).notNull().defaults(to: false)
+                t.column("lesson_id", .text).references("lesson", onDelete: .setNull)
+                t.column("error", .text)
+                t.column("created_at", .datetime).notNull()
+                t.column("updated_at", .datetime).notNull()
+            }
+            // pass 1 = transcription, 2 = independent math re-read, 0 = the user's reviewed version.
+            try db.create(table: "segment_transcription") { t in
+                t.primaryKey("id", .text)
+                t.column("import_item_id", .text).notNull().indexed().references("import_item", onDelete: .cascade)
+                t.column("segment_id", .text).notNull().references("source_segment", onDelete: .cascade)
+                t.column("pass", .integer).notNull()
+                t.column("model", .text)
+                t.column("blocks_json", .text).notNull()
+                t.column("created_at", .datetime).notNull()
+                t.uniqueKey(["import_item_id", "segment_id", "pass"])
+            }
+            try db.create(table: "review_flag") { t in
+                t.primaryKey("id", .text)
+                t.column("import_item_id", .text).notNull().indexed().references("import_item", onDelete: .cascade)
+                t.column("segment_id", .text).notNull()
+                t.column("block_id", .text)
+                t.column("kind", .text).notNull()
+                t.column("explanation", .text).notNull()
+                t.column("candidates_json", .text).notNull().defaults(to: "[]")
+                t.column("status", .text).notNull()
+                t.column("resolution", .text)
+                t.column("created_at", .datetime).notNull()
+                t.column("resolved_at", .datetime)
+            }
+            try db.create(table: "lesson_source") { t in
+                t.column("lesson_id", .text).notNull().references("lesson", onDelete: .cascade)
+                t.column("import_item_id", .text).notNull().references("import_item", onDelete: .cascade)
+                t.primaryKey(["lesson_id", "import_item_id"])
+            }
+        }
         return m
     }
 }

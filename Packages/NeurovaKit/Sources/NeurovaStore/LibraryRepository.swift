@@ -392,6 +392,16 @@ public struct LibraryRepository: Sendable {
         }
     }
 
+    /// Campus and subject that contain a lesson (for navigation).
+    public func location(ofLesson lessonId: String) throws -> (campusId: String, subjectId: String)? {
+        try db.writer.read { db in
+            try Row.fetchOne(db, sql: """
+                SELECT t.campus_id, l.subject_id FROM lesson l JOIN subject s ON s.id = l.subject_id
+                JOIN term t ON t.id = s.term_id WHERE l.id = ?
+                """, arguments: [lessonId]).map { ($0["campus_id"], $0["subject_id"]) }
+        }
+    }
+
     // MARK: Helpers
 
     static func exists(_ db: Database, _ kind: LibraryKind, _ id: String) throws -> Bool {

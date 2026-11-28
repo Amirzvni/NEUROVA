@@ -9,6 +9,8 @@ let package = Package(
         .library(name: "NeurovaDomain", targets: ["NeurovaDomain"]),
         .library(name: "NeurovaStore", targets: ["NeurovaStore"]),
         .library(name: "ClaudeEngine", targets: ["ClaudeEngine"]),
+        .library(name: "NeurovaImport", targets: ["NeurovaImport"]),
+        .library(name: "Cortana", targets: ["Cortana"]),
     ],
     dependencies: [
         .package(url: "https://github.com/groue/GRDB.swift.git", exact: "7.12.0"),
@@ -20,9 +22,13 @@ let package = Package(
             dependencies: ["NeurovaDomain", .product(name: "GRDB", package: "GRDB.swift")]
         ),
         .target(name: "ClaudeEngine"),
+        .target(name: "NeurovaImport", dependencies: ["NeurovaDomain"]),
+        .target(name: "Cortana", dependencies: ["NeurovaDomain", "NeurovaStore", "NeurovaImport", "ClaudeEngine", .product(name: "GRDB", package: "GRDB.swift")]),
         .testTarget(name: "NeurovaDomainTests", dependencies: ["NeurovaDomain"]),
         .testTarget(name: "NeurovaStoreTests", dependencies: ["NeurovaStore"]),
         .testTarget(name: "ClaudeEngineTests", dependencies: ["ClaudeEngine"]),
+        .testTarget(name: "NeurovaImportTests", dependencies: ["NeurovaImport"]),
+        .testTarget(name: "CortanaTests", dependencies: ["Cortana", "NeurovaStore", "NeurovaImport", "ClaudeEngine", .product(name: "GRDB", package: "GRDB.swift")]),
     ],
     swiftLanguageModes: [.v6]
 )

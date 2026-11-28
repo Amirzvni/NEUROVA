@@ -201,7 +201,7 @@ private struct Fixture {
             try pool.close()
         }
         let (db, report) = try AppDatabase.open(paths: paths)
-        #expect(report.appliedMigrations == ["v2_lessons_calendar"])
+        #expect(report.appliedMigrations == ["v2_lessons_calendar", "v3_import_pipeline"])
         let backup = try #require(report.preMigrationBackup)
         let backedUp = try DatabaseQueue(path: backup.path).read { try Int.fetchOne($0, sql: "SELECT COUNT(*) FROM term") }
         #expect(backedUp == 1)
@@ -210,5 +210,30 @@ private struct Fixture {
         let s = try repo.save(Subject(termId: "t1", name: "Physics"))
         try repo.save(Lesson(subjectId: s.id, number: 1, title: "Intro"))
         #expect(try repo.snapshot().counts.lessons == 1)
+    }
+}
+
+@Suite struct MigrationV3Tests {
+    @Test func upgradingAPhase2DatabaseKeepsLessonsAndAddsImportTables() throws {
+        let paths = AppPaths(root: FileManager.default.temporaryDirectory.appendingPathComponent("mig3-\(UUID().uuidString)"))
+        try paths.ensureDirectories()
+        do {   // exactly what 0.2.0 shipped: v1 + v2, with a lesson
+            let pool = try DatabasePool(path: paths.database.path)
+            try AppDatabase.migrator.migrate(pool, upTo: "v2_lessons_calendar")
+            try pool.write { db in
+                try Campus(id: "c", name: "Mehr Alborz").insert(db)
+                try Term(id: "t", campusId: "c", name: "Fall").insert(db)
+                try Subject(id: "s", termId: "t", name: "اقتصاد کلان").insert(db)
+                try Lesson(id: "l", subjectId: "s", number: 1, title: "جلسه ۱").insert(db)
+            }
+            try pool.close()
+        }
+        let (db, report) = try AppDatabase.open(paths: paths)
+        #expect(report.appliedMigrations == ["v3_import_pipeline"])
+        #expect(report.preMigrationBackup != nil)
+        #expect(try LibraryRepository(db).subjectDetail("s")?.lessons.map(\.title) == ["جلسه ۱"])
+        let item = try ImportRepository(db).enqueue(text: "GDP", title: "note")
+        #expect(item.status == .queued)
+        #expect(try TaskRepository(db).tasks().count == 1)
     }
 }

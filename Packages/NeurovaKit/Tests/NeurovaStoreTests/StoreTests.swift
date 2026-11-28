@@ -14,7 +14,7 @@ private func tempPaths() -> AppPaths {
         let paths = tempPaths()
         let (db, report) = try AppDatabase.open(paths: paths)
         #expect(report.createdNewDatabase)
-        #expect(report.appliedMigrations == ["v1_hierarchy_settings", "v2_lessons_calendar"])
+        #expect(report.appliedMigrations == ["v1_hierarchy_settings", "v2_lessons_calendar", "v3_import_pipeline"])
         #expect(report.preMigrationBackup == nil)
         let tables = try db.writer.read { try String.fetchAll($0, sql: "SELECT name FROM sqlite_master WHERE type='table'") }
         for t in ["campus", "term", "subject", "setting"] { #expect(tables.contains(t)) }
