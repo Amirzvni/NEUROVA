@@ -228,3 +228,37 @@ public enum FlagBuilder {
 public struct NewFlagSpec: Sendable, Equatable {
     public var segmentId: String, blockId: String?, kind: FlagKind, explanation: String, candidates: [String]
 }
+
+// MARK: - Composition output
+
+struct ComposeOutput: Decodable {
+    struct Block: Decodable { var type: String; var lang: String; var text: String; var latex: String?; var from: [String] }
+    struct Section: Decodable { var title: String?; var blocks: [Block] }
+    struct Enrichment: Decodable { var anchor: String; var kind: String; var text: String; var latex: String? }
+    var sections: [Section]
+    var enrichment: [Enrichment]
+}
+
+extension OutputDecoder {
+    public static func composition(_ json: Data) throws -> (sections: [ComposedSection], enrichment: [ComposedEnrichment]) {
+        let raw: ComposeOutput
+        do { raw = try JSONDecoder().decode(ComposeOutput.self, from: json) }
+        catch { throw OutputError.malformed("composition: \(error.localizedDescription)") }
+        let sections = raw.sections.map { s in
+            ComposedSection(title: s.title?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty.map { String($0.prefix(120)) },
+                            blocks: s.blocks.compactMap { b in
+                                let text = b.text.trimmingCharacters(in: .whitespacesAndNewlines)
+                                let latex = b.latex?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
+                                guard !text.isEmpty || latex != nil else { return nil }
+                                return ComposedBlock(type: BlockType(rawValue: b.type) ?? .paragraph, lang: BlockLanguage(rawValue: b.lang) ?? .mixed,
+                                                     text: text, latex: latex, from: b.from)
+                            })
+        }
+        let enrichment = raw.enrichment.map {
+            ComposedEnrichment(anchorUnit: $0.anchor, kind: EnrichmentKind(rawValue: $0.kind) ?? .explanation,
+                               text: String($0.text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(600)),
+                               latex: $0.latex?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty)
+        }
+        return (sections, enrichment)
+    }
+}

@@ -444,6 +444,21 @@ public struct ImportRepository: Sendable {
                 try db.execute(sql: "UPDATE lesson SET status = 'in_review', updated_at = ? WHERE id = ? AND status = 'draft'", arguments: [now, existing])
             }
             try db.execute(sql: "INSERT OR IGNORE INTO lesson_source(lesson_id, import_item_id) VALUES (?, ?)", arguments: [lessonId, id])
+
+            // A faithful, readable version right away (no AI): the approved blocks in reading order,
+            // appended to the lesson's current content when adding to an existing lesson.
+            if let detail = try Self.fetchDetail(db, id) {
+                let segments = detail.segments.map { (segmentId: $0.id, blocks: detail.currentBlocks(for: $0.id)) }
+                let existing = try LessonContentRepository.currentVersion(db, lessonId: lessonId)
+                let lecture = ContentRules.faithfulLayer(importId: id, segments: segments, appendTo: existing?.lecture)
+                let versionId = try LessonContentRepository.addVersion(db, lessonId: lessonId, lecture: lecture,
+                                                                       enrichment: existing?.enrichment ?? EnrichmentLayer(),
+                                                                       by: .import, note: detail.item.displayName, now: now)
+                // Then let CORTANA organize it into a polished version (runs in the background, validated).
+                try TaskRepository.insert(db, kind: "compose", title: detail.item.displayName,
+                                          payloadJSON: #"{"lessonId":"\#(lessonId)","fromVersion":"\#(versionId)"}"#,
+                                          idempotencyKey: "compose:\(versionId)", now: now)
+            }
             try db.execute(sql: "UPDATE import_item SET status = 'approved', lesson_id = ?, updated_at = ? WHERE id = ?", arguments: [lessonId, now, id])
             return lessonId
         }

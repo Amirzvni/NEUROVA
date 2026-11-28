@@ -22,6 +22,7 @@ final class FakeAI: StructuredAI {
         var transcribeJSON = #"{"unreadable":false,"blocks":[]}"#
         var verifyReadings: [String: String] = [:]
         var badJSON: Set<String> = []
+        var composeJSON: String?
     }
     let state = Mutex(State())
 
@@ -30,7 +31,8 @@ final class FakeAI: StructuredAI {
 
     func structured(model: String, system: String, content: [ContentPart], schema: String,
                     workingDirectory: URL, timeout: TimeInterval) async throws -> (json: Data, model: String?) {
-        let kind = system == Prompts.routeSystem ? "route" : system == Prompts.transcribeSystem ? "transcribe" : "verify"
+        let kind = system == Prompts.routeSystem ? "route" : system == Prompts.transcribeSystem ? "transcribe"
+            : system == Prompts.composeSystem ? "compose" : "verify"
         let (failure, s): (ClaudeFailure?, State) = state.withLock { st in
             st.calls[kind, default: 0] += 1
             st.lastContent[kind] = content
@@ -45,6 +47,8 @@ final class FakeAI: StructuredAI {
             return (Data(#"{"subjectId":\#(id),"newSubjectName":null,"lessonNumber":3,"continuesLessonId":null,"title":"تورم","confidence":0.9,"reason":"Mentions GDP."}"#.utf8), model)
         case "transcribe":
             return (Data(s.transcribeJSON.utf8), model)
+        case "compose":
+            return (Data((s.composeJSON ?? #"{"sections":[],"enrichment":[]}"#).utf8), model)
         default:
             // Answer for every id the pipeline asked about (ids appear in the text content).
             let text = content.compactMap { if case .text(let t) = $0 { t } else { nil } }.joined()

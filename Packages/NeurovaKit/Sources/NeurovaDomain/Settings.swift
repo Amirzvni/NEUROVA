@@ -42,7 +42,7 @@ public enum ModelCatalog {
 
 /// Typed setting keys stored in the `setting` table.
 public enum SettingKey: String, Sendable {
-    case language, appearance, selectedModel, claudeBinaryOverride, modelValidations, lastBackupAt
+    case language, appearance, selectedModel, claudeBinaryOverride, modelValidations, lastBackupAt, readerPreferences
 }
 
 /// Cached result of a model availability probe.

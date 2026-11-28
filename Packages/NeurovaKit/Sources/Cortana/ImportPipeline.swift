@@ -94,6 +94,7 @@ public actor ImportPipeline {
     enum Outcome { case proceed, yield }
 
     func run(_ task: AgentTask) async {
+        if task.kind == "compose" { await runCompose(task); return }
         guard task.kind == "import", let item = try? imports.itemForTask(task.id) else {
             try? tasks.update(task.id, status: .completed, now: clock())
             return
@@ -371,7 +372,7 @@ public actor ImportPipeline {
     // MARK: AI calls & failures
 
     /// Calls the AI for a step. Returns nil if the task must wait (Claude Code unavailable) — the state is saved.
-    func callAI(_ task: AgentTask, step: String, importId: String, system: String, content: [ContentPart],
+    func callAI(_ task: AgentTask, step: String, importId: String?, system: String, content: [ContentPart],
                 schema: String, timeout: TimeInterval) async throws -> (json: Data, model: String?)? {
         guard let model = await modelProvider() else {
             try block(task, importId, reason: "ai:no-model", message: "No Claude model is available. Choose one in Settings.")
@@ -412,7 +413,7 @@ public actor ImportPipeline {
     }
 
     /// Decodes AI output; on malformed output retries the step (up to 3 attempts) instead of failing at once.
-    func decodeOrRetry<T>(_ task: AgentTask, _ step: String, _ importId: String, _ decode: () throws -> T) throws -> T? {
+    func decodeOrRetry<T>(_ task: AgentTask, _ step: String, _ importId: String?, _ decode: () throws -> T) throws -> T? {
         do { return try decode() }
         catch let e as OutputError {
             try tasks.failStep(task.id, step, error: String(describing: e))
@@ -428,14 +429,14 @@ public actor ImportPipeline {
         }
     }
 
-    func block(_ task: AgentTask, _ importId: String, reason: String, message: String) throws {
+    func block(_ task: AgentTask, _ importId: String?, reason: String, message: String) throws {
         try dbWrite { db in
             try db.execute(sql: "UPDATE import_item SET status = 'waiting_for_ai', error = ?, updated_at = ? WHERE id = ?", arguments: [message, clock(), importId])
             try TaskRepository.update(db, task.id, status: .blocked, nextAction: reason, lastError: message, now: clock())
         }
     }
 
-    func wait(_ task: AgentTask, _ importId: String, until: Date, message: String) throws {
+    func wait(_ task: AgentTask, _ importId: String?, until: Date, message: String) throws {
         try dbWrite { db in
             try db.execute(sql: "UPDATE import_item SET status = 'waiting_for_ai', error = ?, updated_at = ? WHERE id = ?", arguments: [message, clock(), importId])
             try TaskRepository.update(db, task.id, status: .pending, nextAction: "retry:ai", lastError: message, notBefore: until, now: clock())

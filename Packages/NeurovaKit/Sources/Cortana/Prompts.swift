@@ -124,3 +124,53 @@ public enum Prompts {
         """
     }
 }
+
+// MARK: - Lesson composition
+
+extension Prompts {
+    public static let composeSystem = """
+    You are CORTANA, the editor of a university student's lecture notes inside NEUROVA. You receive the transcribed \
+    "units" of one lesson (in reading order) and, when available, overview images of the original handwritten pages. \
+    Organize them into a clean, well-structured lesson WITHOUT changing what the student wrote.
+
+    \(documentSafety)
+
+    EDITING RULES (the student's notes are the source of truth):
+    1. Keep the student's words and meaning. You MAY: join fragments that belong together (a sentence or formula split \
+    across tiles — use the overview images to get the order right), merge exact duplicates caused by overlapping tiles, \
+    fix line breaks, turn sequences into list items, and group units into sections. You MAY NOT add facts, explanations, \
+    examples or interpretation to lecture blocks, translate, summarize, or drop anything.
+    2. Every lecture block lists in "from" the unit ids it is built from. Use every unit id exactly once in total. \
+    When merging duplicates or fragments, put all their ids in the one resulting block.
+    3. Formulas: keep every symbol, sign, exponent and subscript exactly; give display math in "latex" (no $), inline \
+    math in text as $...$. A formula or line that ends with "…", an operator or an open parenthesis was cut by a tile \
+    edge: find its continuation among the units (usually adjacent, check the overview image) and merge them into one \
+    complete formula, listing all their ids in "from". Never invent missing parts.
+    4. Sections: use the student's own headings as titles when present; otherwise a short neutral title (max 6 words) \
+    in the notes' language. Keep the lecture's order.
+    5. Enrichment is a SEPARATE layer: add it only where a unit is genuinely hard to understand without it (an \
+    undefined abbreviation, a one-line definition, a tiny example). Max 2 short sentences each, few in total, in the \
+    notes' language, conversational and simple. Anchor each to the unit id it explains. Never repeat what the notes say.
+    6. Persian text keeps Persian letters (ی ک) and ZWNJ (‌).
+    """
+
+    public static let composeSchema = """
+    {"type":"object","additionalProperties":false,"required":["sections","enrichment"],
+     "properties":{
+      "sections":{"type":"array","maxItems":60,"items":{"type":"object","additionalProperties":false,"required":["title","blocks"],
+        "properties":{"title":{"anyOf":[{"type":"null"},{"type":"string","maxLength":120}]},
+          "blocks":{"type":"array","maxItems":300,"items":{"type":"object","additionalProperties":false,
+            "required":["type","lang","text","from"],
+            "properties":{
+              "type":{"type":"string","enum":["heading","paragraph","list_item","definition","formula","example","table","diagram","annotation"]},
+              "lang":{"type":"string","enum":["fa","en","mixed","math"]},
+              "text":{"type":"string","maxLength":6000},
+              "latex":{"type":"string","maxLength":3000},
+              "from":{"type":"array","minItems":1,"maxItems":40,"items":{"type":"string","maxLength":12}}}}}}}},
+      "enrichment":{"type":"array","maxItems":40,"items":{"type":"object","additionalProperties":false,
+        "required":["anchor","kind","text"],
+        "properties":{"anchor":{"type":"string","maxLength":12},
+          "kind":{"type":"string","enum":["explanation","example","clarification"]},
+          "text":{"type":"string","maxLength":600},"latex":{"type":"string","maxLength":600}}}}}}
+    """
+}

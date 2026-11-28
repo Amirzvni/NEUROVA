@@ -256,6 +256,78 @@ public final class AppDatabase: Sendable {
                 t.primaryKey(["lesson_id", "import_item_id"])
             }
         }
+        m.registerMigration("v4_lesson_content") { db in
+            // Immutable versions: editing, composing or restoring always adds a row.
+            try db.create(table: "lesson_version") { t in
+                t.primaryKey("id", .text)
+                t.column("lesson_id", .text).notNull().indexed().references("lesson", onDelete: .cascade)
+                t.column("version_no", .integer).notNull()
+                t.column("parent_version_id", .text)
+                t.column("created_at", .datetime).notNull()
+                t.column("created_by", .text).notNull()
+                t.column("model_id", .text)
+                t.column("lecture_json", .text).notNull()
+                t.column("enrichment_json", .text).notNull()
+                t.column("report_json", .text)
+                t.column("note", .text)
+                t.uniqueKey(["lesson_id", "version_no"])
+            }
+            try db.alter(table: "lesson") { t in t.add(column: "current_version_id", .text) }
+            // Layer 3: the student's own notes. Never written by AI; independent of versions.
+            try db.create(table: "personal_note") { t in
+                t.primaryKey("id", .text)
+                t.column("lesson_id", .text).notNull().indexed().references("lesson", onDelete: .cascade)
+                t.column("anchor_block_id", .text)
+                t.column("body", .text).notNull()
+                t.column("created_at", .datetime).notNull()
+                t.column("updated_at", .datetime).notNull()
+            }
+            try db.create(table: "highlight") { t in
+                t.primaryKey("id", .text)
+                t.column("lesson_id", .text).notNull().indexed().references("lesson", onDelete: .cascade)
+                t.column("block_id", .text).notNull()
+                t.column("color", .text).notNull()
+                t.column("created_at", .datetime).notNull()
+                t.uniqueKey(["lesson_id", "block_id"])
+            }
+            try db.create(table: "bookmark") { t in
+                t.primaryKey("id", .text)
+                t.column("lesson_id", .text).notNull().indexed().references("lesson", onDelete: .cascade)
+                t.column("block_id", .text)
+                t.column("label", .text).notNull()
+                t.column("created_at", .datetime).notNull()
+            }
+            // Backfill: lessons approved before v4 get a faithful version from their approved transcriptions.
+            // Self-contained SQL (no app code) so this migration stays valid as the code evolves.
+            let links = try Row.fetchAll(db, sql: "SELECT lesson_id, import_item_id FROM lesson_source ORDER BY rowid")
+            for link in links {
+                let lessonId: String = link["lesson_id"], importId: String = link["import_item_id"]
+                let segments = try Row.fetchAll(db, sql: """
+                    SELECT s.id FROM source_segment s JOIN source_page p ON p.id = s.page_id
+                    JOIN import_item i ON i.document_id = p.document_id WHERE i.id = ? ORDER BY p.page_index, s.segment_index
+                    """, arguments: [importId]).map { $0["id"] as String }
+                var ordered: [(String, [ExtractedBlock])] = []
+                for seg in segments {
+                    let json = try String.fetchOne(db, sql: """
+                        SELECT blocks_json FROM segment_transcription WHERE import_item_id = ? AND segment_id = ? AND pass IN (0, 1)
+                        ORDER BY pass LIMIT 1
+                        """, arguments: [importId, seg])
+                    let blocks = json.flatMap { try? JSONDecoder.neurova.decode([ExtractedBlock].self, from: Data($0.utf8)) } ?? []
+                    ordered.append((seg, blocks))
+                }
+                let existing = try Row.fetchOne(db, sql: """
+                    SELECT v.lecture_json FROM lesson_version v JOIN lesson l ON l.current_version_id = v.id WHERE l.id = ?
+                    """, arguments: [lessonId]).flatMap { try? JSONDecoder.neurova.decode(LectureLayer.self, from: Data(($0["lecture_json"] as String).utf8)) }
+                let lecture = ContentRules.faithfulLayer(importId: importId, segments: ordered.map { (segmentId: $0.0, blocks: $0.1) }, appendTo: existing)
+                let number = (try Int.fetchOne(db, sql: "SELECT MAX(version_no) FROM lesson_version WHERE lesson_id = ?", arguments: [lessonId]) ?? 0) + 1
+                let versionId = UUID().uuidString
+                try db.execute(sql: """
+                    INSERT INTO lesson_version(id, lesson_id, version_no, created_at, created_by, lecture_json, enrichment_json, note)
+                    VALUES (?, ?, ?, ?, 'import', ?, '{"blocks":[]}', 'backfill')
+                    """, arguments: [versionId, lessonId, number, Date(), String(decoding: try JSONEncoder.neurova.encode(lecture), as: UTF8.self)])
+                try db.execute(sql: "UPDATE lesson SET current_version_id = ? WHERE id = ?", arguments: [versionId, lessonId])
+            }
+        }
         return m
     }
 }

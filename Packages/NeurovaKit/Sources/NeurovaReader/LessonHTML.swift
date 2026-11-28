@@ -1,0 +1,331 @@
+import Foundation
+import NeurovaDomain
+
+/// Reading preferences (persisted in settings).
+public struct ReaderPreferences: Codable, Sendable, Equatable {
+    public var fontSize: Double = 18
+    public var lineHeight: Double = 1.8
+    public var wideColumn = false
+    public var theme: Theme = .auto
+    public var showEnrichment = true
+    public enum Theme: String, Codable, Sendable, CaseIterable { case auto, light, sepia, dark }
+    public init() {}
+}
+
+/// Labels shown inside the page (localized by the app).
+public struct ReaderLabels: Sendable {
+    public var cortana: String, yourNote: String, source: String, addNote: String, highlight: String, definition: String, example: String, diagram: String
+    public var edit: String
+    public init(cortana: String, yourNote: String, source: String, addNote: String, highlight: String,
+                definition: String, example: String, diagram: String, edit: String = "Edit") {
+        self.cortana = cortana; self.yourNote = yourNote; self.source = source; self.addNote = addNote; self.highlight = highlight
+        self.edit = edit
+        self.definition = definition; self.example = example; self.diagram = diagram
+    }
+}
+
+public struct ReaderNote: Sendable, Equatable {
+    public var id: String, anchorBlockId: String?, body: String
+    public init(id: String, anchorBlockId: String?, body: String) { self.id = id; self.anchorBlockId = anchorBlockId; self.body = body }
+}
+
+/// Builds the offline reader page. All user/AI text is HTML-escaped; math is passed to KaTeX via data attributes
+/// (never innerHTML), with `trust: false`. The page loads nothing from the network (strict CSP).
+public enum LessonHTML {
+    public static func render(title: String, subtitle: String, lecture: LectureLayer, enrichment: EnrichmentLayer,
+                              notes: [ReaderNote], highlighted: Set<String>, labels: ReaderLabels,
+                              prefs: ReaderPreferences, uiRightToLeft: Bool, forPrint: Bool = false) -> String {
+        let enrichmentByAnchor = Dictionary(grouping: prefs.showEnrichment ? enrichment.blocks : [], by: \.anchorBlockId)
+        let notesByAnchor = Dictionary(grouping: notes, by: { $0.anchorBlockId ?? "" })
+        var body = ""
+        body += "<header><h1 dir=\"auto\">\(inline(title))</h1><p class=\"sub\" dir=\"auto\">\(escape(subtitle))</p></header>\n"
+        for (_, note) in (notesByAnchor[""] ?? []).enumerated() { body += noteHTML(note, labels) }
+        for section in lecture.sections {
+            body += "<section id=\"\(attr(section.id))\">\n"
+            if let t = section.title { body += "<h2 dir=\"auto\">\(inline(t))</h2>\n" }
+            var listOpen = false
+            for block in section.blocks {
+                let isList = block.type == .listItem
+                if isList && !listOpen { body += "<ul>\n"; listOpen = true }
+                if !isList && listOpen { body += "</ul>\n"; listOpen = false }
+                if block.type == .heading, let title = section.title,
+                   PersianText.searchKey(title) == PersianText.searchKey(block.text) {
+                    body += "<span id=\"b-\(attr(block.id))\"></span>\n"   // already shown as the section title; keep the anchor
+                    continue
+                }
+                body += blockHTML(block, highlighted: highlighted.contains(block.id), labels: labels, forPrint: forPrint)
+                for e in enrichmentByAnchor[block.id] ?? [] { body += enrichmentHTML(e, labels, inList: isList) }
+                for n in notesByAnchor[block.id] ?? [] { body += noteHTML(n, labels, inList: isList) }
+            }
+            if listOpen { body += "</ul>\n" }
+            body += "</section>\n"
+        }
+        // Notes whose block isn't in this version (e.g. after a restore or re-organization) must never disappear.
+        let present = Set(lecture.blocks.map(\.id))
+        let orphans = notes.filter { $0.anchorBlockId.map { !present.contains($0) } ?? false }
+        if !orphans.isEmpty {
+            body += "<section id=\"orphan-notes\"><h2 dir=\"auto\">\(escape(labels.yourNote))</h2>\n"
+            for n in orphans { body += noteHTML(n, labels) }
+            body += "</section>\n"
+        }
+        return page(body: body, prefs: prefs, uiRightToLeft: uiRightToLeft, forPrint: forPrint)
+    }
+
+    // MARK: Blocks
+
+    static func blockHTML(_ b: LectureBlock, highlighted: Bool, labels: ReaderLabels, forPrint: Bool) -> String {
+        let cls = "block lecture t-\(b.type.rawValue)" + (highlighted ? " hl" : "")
+        let tools = forPrint ? "" : """
+            <span class="tools" dir="ltr"><button data-act="source" title="\(attr(labels.source))" aria-label="\(attr(labels.source))">⌕</button>\
+            <button data-act="note" title="\(attr(labels.addNote))" aria-label="\(attr(labels.addNote))">✎</button>\
+            <button data-act="highlight" title="\(attr(labels.highlight))" aria-label="\(attr(labels.highlight))">★</button>\
+            <button data-act="edit" title="\(attr(labels.edit))" aria-label="\(attr(labels.edit))">✐</button></span>
+            """
+        let content: String
+        switch b.type {
+        case .heading:
+            content = "<h3 dir=\"auto\">\(inline(b.text))</h3>"
+        case .formula where MathTextHeuristic.hasWords(b.latex ?? b.text):
+            // Mostly Persian words with a few symbols (e.g. «نرخ بهره ↓ = بیکاری ↓»): typeset as text, not KaTeX,
+            // which can't shape Persian well.
+            content = "<p class=\"formula-text\" dir=\"auto\">\(inline(b.text))</p>"
+        case .formula:
+            let tex = b.latex ?? stripDollars(b.text)
+            let showText = b.latex != nil && !b.text.isEmpty && MathTextHeuristic.hasWords(b.text)
+            content = "<div class=\"md\" data-tex=\"\(attr(tex))\"></div>" + (showText ? "<p class=\"caption\" dir=\"auto\">\(inline(b.text))</p>" : "")
+        case .definition:
+            content = "<p dir=\"auto\"><span class=\"kind\">\(escape(labels.definition))</span> \(inline(b.text))</p>"
+        case .example:
+            content = "<p dir=\"auto\"><span class=\"kind\">\(escape(labels.example))</span> \(inline(b.text))</p>"
+        case .diagram:
+            content = "<p dir=\"auto\" class=\"diagram\"><span class=\"kind\">\(escape(labels.diagram))</span> \(inline(b.text))</p>"
+        case .table:
+            content = tableHTML(b.text) ?? "<p dir=\"auto\">\(inline(b.text))</p>"
+        case .annotation:
+            content = "<p dir=\"auto\" class=\"aside\">\(inline(b.text))</p>"
+        default:
+            content = "<p dir=\"auto\">\(inline(b.text))</p>" + (b.latex.map { "<div class=\"md\" data-tex=\"\(attr($0))\"></div>" } ?? "")
+        }
+        let tag = b.type == .listItem ? "li" : "div"
+        return "<\(tag) class=\"\(cls)\" id=\"b-\(attr(b.id))\" data-block=\"\(attr(b.id))\" dir=\"auto\">\(tools)\(content)</\(tag)>\n"
+    }
+
+    static func enrichmentHTML(_ e: EnrichmentBlock, _ labels: ReaderLabels, inList: Bool = false) -> String {
+        let tag = inList ? "li" : "div"
+        let math = e.latex.map { "<div class=\"md\" data-tex=\"\(attr($0))\"></div>" } ?? ""
+        return "<\(tag) class=\"layer-enrichment\" data-enrichment=\"\(attr(e.id))\" dir=\"auto\"><span class=\"badge\" dir=\"ltr\">✦ \(escape(labels.cortana))</span> \(inline(e.text))\(math)</\(tag)>\n"
+    }
+
+    static func noteHTML(_ n: ReaderNote, _ labels: ReaderLabels, inList: Bool = false) -> String {
+        let tag = inList ? "li" : "div"
+        return "<\(tag) class=\"layer-note\" data-note=\"\(attr(n.id))\" dir=\"auto\"><span class=\"badge\">\(escape(labels.yourNote))</span> \(inline(n.body))</\(tag)>\n"
+    }
+
+    /// Markdown-style pipe tables ("| a | b |" lines) → HTML table.
+    static func tableHTML(_ text: String) -> String? {
+        let lines = text.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        guard lines.count >= 2, lines.allSatisfy({ $0.contains("|") }) else { return nil }
+        let rows = lines.filter { !$0.replacingOccurrences(of: "|", with: "").allSatisfy { "-: ".contains($0) } }
+            .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: "|")).split(separator: "|", omittingEmptySubsequences: false)
+                .map { $0.trimmingCharacters(in: .whitespaces) } }
+        guard let head = rows.first else { return nil }
+        var html = "<table dir=\"auto\"><thead><tr>" + head.map { "<th dir=\"auto\">\(inline($0))</th>" }.joined() + "</tr></thead><tbody>"
+        for r in rows.dropFirst() { html += "<tr>" + r.map { "<td dir=\"auto\">\(inline($0))</td>" }.joined() + "</tr>" }
+        return html + "</tbody></table>"
+    }
+
+    // MARK: Inline text
+
+    /// Escapes text, turns `$…$` into KaTeX spans and `**bold**` into <strong>.
+    public static func inline(_ text: String) -> String {
+        var out = ""
+        var buffer = ""
+        var inMath = false
+        var i = text.startIndex
+        while i < text.endIndex {
+            let c = text[i]
+            if c == "\\", text.index(after: i) < text.endIndex, text[text.index(after: i)] == "$" {
+                buffer.append("$"); i = text.index(i, offsetBy: 2); continue
+            }
+            if c == "$" {
+                if inMath {
+                    out += "<span class=\"m\" dir=\"ltr\" data-tex=\"\(attr(buffer))\"></span>"
+                } else {
+                    out += formatText(buffer)
+                }
+                buffer = ""; inMath.toggle()
+            } else {
+                buffer.append(c)
+            }
+            i = text.index(after: i)
+        }
+        out += inMath ? formatText("$" + buffer) : formatText(buffer)   // unclosed $ → literal
+        return out
+    }
+
+    static func formatText(_ s: String) -> String {
+        var t = escape(s)
+        // In Persian text, isolate Latin/number/math runs (incl. surrounding parentheses) so they can't be torn apart,
+        // e.g. «روش هزینه‌ای (GDP = C + G + I + NX)».
+        if s.unicodeScalars.contains(where: { (0x0600...0x06FF).contains($0.value) }) {
+            // The lookbehind keeps HTML entities (&amp; &#39; …) intact.
+            t = t.replacingOccurrences(of: #"(?<![&#A-Za-z0-9])(?:[(\[]?[A-Za-z][A-Za-z0-9 +\-=*/^_.,:×−%]*[A-Za-z0-9)\]%]|[(\[]?[A-Za-z])"#,
+                                       with: "<bdi dir=\"ltr\">$0</bdi>", options: .regularExpression)
+        }
+        t = t.replacingOccurrences(of: #"\*\*(.+?)\*\*"#, with: "<strong>$1</strong>", options: .regularExpression)
+        return t.replacingOccurrences(of: "\n", with: "<br>")
+    }
+
+    static func stripDollars(_ s: String) -> String {
+        s.trimmingCharacters(in: CharacterSet(charactersIn: "$ ").union(.whitespacesAndNewlines))
+    }
+
+    public static func escape(_ s: String) -> String {
+        var r = ""
+        r.reserveCapacity(s.count)
+        for ch in s {
+            switch ch {
+            case "&": r += "&amp;"
+            case "<": r += "&lt;"
+            case ">": r += "&gt;"
+            case "\"": r += "&quot;"
+            case "'": r += "&#39;"
+            default: r.append(ch)
+            }
+        }
+        return r
+    }
+
+    static func attr(_ s: String) -> String { escape(s) }
+
+    // MARK: Page
+
+    static func page(body: String, prefs: ReaderPreferences, uiRightToLeft: Bool, forPrint: Bool) -> String {
+        let themeAttr = prefs.theme == .auto ? "" : " data-theme=\"\(prefs.theme.rawValue)\""
+        return """
+        <!doctype html>
+        <html lang="fa" dir="\(uiRightToLeft ? "rtl" : "ltr")"\(themeAttr)><head><meta charset="utf-8">
+        <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:;">
+        <link rel="stylesheet" href="Reader/katex/katex.min.css">
+        <script src="Reader/katex/katex.min.js"></script>
+        <style>\(css(prefs: prefs, forPrint: forPrint))</style></head>
+        <body><article>
+        \(body)
+        </article>
+        <script>\(script)</script></body></html>
+        """
+    }
+
+    static func css(prefs: ReaderPreferences, forPrint: Bool) -> String {
+        """
+        @font-face{font-family:Vazirmatn;src:url("Vazirmatn-Regular.ttf");font-weight:400}
+        @font-face{font-family:Vazirmatn;src:url("Vazirmatn-Medium.ttf");font-weight:500}
+        @font-face{font-family:Vazirmatn;src:url("Vazirmatn-SemiBold.ttf");font-weight:600}
+        @font-face{font-family:Vazirmatn;src:url("Vazirmatn-Bold.ttf");font-weight:700}
+        :root{--bg:#FBFCFF;--fg:#14213D;--muted:#5E6B86;--rule:#E3E9F5;--accent:#2F7BFF;--ai:#EAF3FF;--ai-edge:#2F7BFF;
+          --note:#FFF6D6;--note-edge:#E09F12;--hl:rgba(255,194,61,.32);--fs:\(prefs.fontSize)px;--lh:\(prefs.lineHeight);
+          --measure:\(prefs.wideColumn ? 58 : 42)rem}
+        @media (prefers-color-scheme: dark){:root:not([data-theme]){--bg:#0F1526;--fg:#E8EEFF;--muted:#9EAACB;--rule:#24304D;
+          --ai:#14284D;--note:#3A2F10;--hl:rgba(255,194,61,.22)}}
+        :root[data-theme=dark]{--bg:#0F1526;--fg:#E8EEFF;--muted:#9EAACB;--rule:#24304D;--ai:#14284D;--note:#3A2F10;--hl:rgba(255,194,61,.22)}
+        :root[data-theme=sepia]{--bg:#F7F0E1;--fg:#3B2F22;--muted:#7A6A55;--rule:#E5D9C2;--ai:#EFE6D2;--note:#FBEFC5}
+        :root[data-theme=light]{--bg:#FBFCFF;--fg:#14213D}
+        html{background:var(--bg);color:var(--fg)}
+        body{margin:0;font-family:Vazirmatn,-apple-system,"SF Pro Text",sans-serif;font-size:var(--fs);line-height:var(--lh);
+          -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+        article{max-width:var(--measure);margin:0 auto;padding:\(forPrint ? "0" : "3rem 2rem 6rem")}
+        header{margin-bottom:2rem;border-bottom:1px solid var(--rule);padding-bottom:1rem}
+        h1{font-size:2em;line-height:1.25;margin:0 0 .3rem;font-weight:700}
+        .sub{color:var(--muted);margin:0;font-size:.85em}
+        h2{font-size:1.4em;margin:2.2rem 0 .8rem;line-height:1.35;font-weight:700}
+        h3{font-size:1.15em;margin:1.4rem 0 .4rem;font-weight:600}
+        p{margin:.5rem 0}
+        ul{padding-inline-start:1.4rem;margin:.4rem 0}
+        li{margin:.25rem 0}
+        .block{position:relative;border-radius:8px;padding:.1rem .4rem;margin-inline:-.4rem;transition:background .15s}
+        .block.hl{background:var(--hl)}
+        .block.flash{outline:2px solid var(--accent)}
+        .md{margin:.9rem 0;overflow-x:auto;overflow-y:hidden;direction:ltr;text-align:center;font-size:1.05em}
+        .m{unicode-bidi:isolate;direction:ltr}
+        .caption{color:var(--muted);text-align:center;font-size:.9em;margin-top:-.3rem}
+        .formula-text{text-align:center;font-size:1.08em;margin:.9rem 0}
+        .kind{display:inline-block;font-size:.72em;font-weight:600;color:var(--accent);border:1px solid var(--accent);
+          border-radius:6px;padding:0 .4em;margin-inline-end:.35em;vertical-align:.12em}
+        .diagram{font-style:italic;color:var(--muted)}
+        .aside{color:var(--muted);font-size:.92em;border-inline-start:3px solid var(--rule);padding-inline-start:.7rem}
+        table{border-collapse:collapse;margin:1rem 0;width:100%;font-size:.92em}
+        th,td{border:1px solid var(--rule);padding:.4rem .6rem;text-align:start}
+        th{background:var(--ai)}
+        .layer-enrichment{background:var(--ai);border-inline-start:4px solid var(--ai-edge);border-radius:10px;
+          padding:.55rem .8rem;margin:.6rem 0;font-size:.93em;list-style:none}
+        .layer-note{background:var(--note);border-inline-start:4px solid var(--note-edge);border-radius:10px;
+          padding:.55rem .8rem;margin:.6rem 0;font-size:.93em;cursor:pointer;list-style:none}
+        .badge{font-size:.72em;font-weight:700;letter-spacing:.02em;margin-inline-end:.4em;opacity:.85}
+        .layer-enrichment .badge{color:var(--ai-edge)}
+        .layer-note .badge{color:var(--note-edge)}
+        .tools{position:absolute;inset-inline-end:-2.6rem;top:.1rem;display:flex;opacity:0;flex-direction:column;gap:2px;transition:opacity .15s}
+        .block:hover .tools,.tools:focus-within{opacity:1}
+        .tools button{border:none;background:var(--ai);color:var(--accent);border-radius:6px;width:1.7rem;height:1.7rem;
+          cursor:pointer;font-size:.8rem;padding:0}
+        mark.find{background:#FFC23D;color:#14213D;border-radius:3px}
+        \(forPrint ? "@page{margin:18mm 16mm}.tools{display:none!important}.block{margin:0;padding:0}h2{break-after:avoid}.md,.layer-enrichment,.layer-note,table{break-inside:avoid}" : "")
+        """
+    }
+
+    /// Renders math, wires block tools to the native app, and supports find & scroll.
+    static let script = """
+    (function(){
+      function render(){
+        document.querySelectorAll('.m,.md').forEach(function(el){
+          var tex = el.getAttribute('data-tex') || '';
+          try { katex.render(tex, el, {displayMode: el.classList.contains('md'), throwOnError: true, trust: false, strict: 'ignore', maxSize: 20, maxExpand: 300}); }
+          catch(e){ el.textContent = tex; el.style.color = '#D9534F'; }
+        });
+      }
+      function post(msg){ try { window.webkit.messageHandlers.neurova.postMessage(msg); } catch(e){} }
+      document.addEventListener('click', function(ev){
+        var btn = ev.target.closest('button[data-act]');
+        if (btn) { var b = btn.closest('[data-block]'); post({act: btn.getAttribute('data-act'), block: b.getAttribute('data-block')}); ev.preventDefault(); return; }
+        var note = ev.target.closest('[data-note]');
+        if (note) { post({act: 'editNote', note: note.getAttribute('data-note')}); return; }
+        var enr = ev.target.closest('[data-enrichment]');
+        if (enr) { post({act: 'enrichment', id: enr.getAttribute('data-enrichment')}); }
+      });
+      window.neurovaScrollTo = function(id){ var el = document.getElementById(id); if(!el) return;
+        el.scrollIntoView({behavior:'smooth', block:'center'}); el.classList.add('flash'); setTimeout(function(){ el.classList.remove('flash'); }, 1400); };
+      window.neurovaFind = function(term){
+        document.querySelectorAll('mark.find').forEach(function(m){ m.replaceWith(document.createTextNode(m.textContent)); });
+        document.body.normalize();
+        if (!term) return 0;
+        var needle = term.toLowerCase(), count = 0, first = null;
+        var walker = document.createTreeWalker(document.querySelector('article'), NodeFilter.SHOW_TEXT, {acceptNode: function(n){
+          return (n.parentElement.closest('.katex,.tools,script,style')) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT; }});
+        var nodes = []; while (walker.nextNode()) nodes.push(walker.currentNode);
+        nodes.forEach(function(node){
+          var text = node.nodeValue, lower = text.toLowerCase(), idx = lower.indexOf(needle); if (idx < 0) return;
+          var frag = document.createDocumentFragment(), last = 0;
+          while (idx >= 0) { frag.appendChild(document.createTextNode(text.slice(last, idx)));
+            var m = document.createElement('mark'); m.className = 'find'; m.textContent = text.slice(idx, idx + needle.length);
+            frag.appendChild(m); if (!first) first = m; count++; last = idx + needle.length; idx = lower.indexOf(needle, last); }
+          frag.appendChild(document.createTextNode(text.slice(last))); node.replaceWith(frag);
+        });
+        if (first) first.scrollIntoView({behavior:'smooth', block:'center'});
+        return count;
+      };
+      window.neurovaVisibleSection = function(){
+        var secs = document.querySelectorAll('section'), best = null;
+        secs.forEach(function(s){ if (s.getBoundingClientRect().top < 140) best = s.id; });
+        return best;
+      };
+      render();
+      post({act: 'ready'});
+    })();
+    """
+}
+
+/// Decides whether a formula's text has real words worth showing as a caption.
+enum MathTextHeuristic {
+    static func hasWords(_ s: String) -> Bool {
+        s.unicodeScalars.contains { (0x0600...0x06FF).contains($0.value) }
+    }
+}

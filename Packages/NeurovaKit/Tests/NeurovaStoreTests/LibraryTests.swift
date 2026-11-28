@@ -201,7 +201,7 @@ private struct Fixture {
             try pool.close()
         }
         let (db, report) = try AppDatabase.open(paths: paths)
-        #expect(report.appliedMigrations == ["v2_lessons_calendar", "v3_import_pipeline"])
+        #expect(report.appliedMigrations == Array(AppDatabase.migrator.migrations.dropFirst()))
         let backup = try #require(report.preMigrationBackup)
         let backedUp = try DatabaseQueue(path: backup.path).read { try Int.fetchOne($0, sql: "SELECT COUNT(*) FROM term") }
         #expect(backedUp == 1)
@@ -229,11 +229,43 @@ private struct Fixture {
             try pool.close()
         }
         let (db, report) = try AppDatabase.open(paths: paths)
-        #expect(report.appliedMigrations == ["v3_import_pipeline"])
+        #expect(report.appliedMigrations == Array(AppDatabase.migrator.migrations.dropFirst(2)))
         #expect(report.preMigrationBackup != nil)
         #expect(try LibraryRepository(db).subjectDetail("s")?.lessons.map(\.title) == ["جلسه ۱"])
         let item = try ImportRepository(db).enqueue(text: "GDP", title: "note")
         #expect(item.status == .queued)
         #expect(try TaskRepository(db).tasks().count == 1)
+    }
+}
+
+@Suite struct MigrationV4Tests {
+    @Test func approvedLessonsFromV3GetAReadableVersion() throws {
+        let paths = AppPaths(root: FileManager.default.temporaryDirectory.appendingPathComponent("mig4-\(UUID().uuidString)"))
+        try paths.ensureDirectories()
+        do {   // what 0.3.0 shipped: an approved import linked to a lesson, but no versions
+            let pool = try DatabasePool(path: paths.database.path)
+            try AppDatabase.migrator.migrate(pool, upTo: "v3_import_pipeline")
+            let blocks = [ExtractedBlock(id: "s0-b0", type: .heading, lang: .fa, text: "ساختار سرمایه‌گذاری", confidence: 0.9),
+                          ExtractedBlock(id: "s0-b1", type: .listItem, lang: .fa, text: "تو کدوم بازار پول بریزیم؟ → اقتصاد کلان", confidence: 0.9)]
+            let json = String(decoding: try JSONEncoder.neurova.encode(blocks), as: UTF8.self)
+            try pool.write { db in
+                try Campus(id: "c", name: "C").insert(db); try Term(id: "t", campusId: "c", name: "T").insert(db)
+                try Subject(id: "s", termId: "t", name: "اقتصاد کلان").insert(db)
+                try Lesson(id: "l", subjectId: "s", number: 4, title: "ساختار سرمایه‌گذاری", status: .inReview).insert(db)
+                try db.execute(sql: "INSERT INTO source_document(id, sha256, format, original_filename, byte_size, page_count, stored_path, imported_at) VALUES ('d','h','jpeg','n.jpg',1,1,'o',?)", arguments: [Date()])
+                try db.execute(sql: "INSERT INTO source_page(id, document_id, page_index, width_pt, height_pt) VALUES ('p','d',0,1,1)")
+                try db.execute(sql: "INSERT INTO source_segment(id, page_id, segment_index, rect_x, rect_y, rect_w, rect_h, render_path, pixel_w, pixel_h) VALUES ('g','p',0,0,0,1,1,'r',1,1)")
+                try db.execute(sql: "INSERT INTO import_item(id, document_id, status, display_name, lesson_id, created_at, updated_at) VALUES ('i','d','approved','n.jpg','l',?,?)", arguments: [Date(), Date()])
+                try db.execute(sql: "INSERT INTO segment_transcription(id, import_item_id, segment_id, pass, blocks_json, created_at) VALUES ('x','i','g',1,?,?)", arguments: [json, Date()])
+                try db.execute(sql: "INSERT INTO lesson_source(lesson_id, import_item_id) VALUES ('l','i')")
+            }
+            try pool.close()
+        }
+        let (db, report) = try AppDatabase.open(paths: paths)
+        #expect(report.appliedMigrations.contains("v4_lesson_content"))
+        let v = try #require(try LessonContentRepository(db).current("l"))
+        #expect(v.createdBy == .import)
+        #expect(v.lecture.blocks.map(\.text) == ["ساختار سرمایه‌گذاری", "تو کدوم بازار پول بریزیم؟ → اقتصاد کلان"])
+        #expect(v.lecture.blocks.first?.sources == [SourceRef(importId: "i", segmentId: "g", blockId: "s0-b0")])
     }
 }
