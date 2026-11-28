@@ -7,14 +7,14 @@ NEUROVA is a native macOS learning companion. CORTANA is the AI study assistant 
 The core loop is: handwritten Freeform notes → import → accurate, reviewed, structured lessons → reading, chat, flashcards, quizzes, and exam preparation.
 
 ## Current phase
-**Phase 1 is complete.** Phase 2 (campus, term, subject & lesson management) is next.
+**Phase 2 is complete.** Phase 3 (Import Inbox & document processing, the core feature) is next.
 
 ## Overall completion
 | Phase | Name | Status |
 |---|---|---|
 | 0 | Discovery & architecture | ✅ Approved 2026-11-28 |
 | 1 | Foundation, engine core & visual identity | ✅ Done 2026-11-28 |
-| 2 | Campus, term, subject & lesson management | ⚪ Not started |
+| 2 | Campus, term, subject & lesson management | ✅ Done 2026-11-28 |
 | 3 | Import inbox & document processing | ⚪ Not started |
 | 4 | Lesson generation & reader | ⚪ Not started |
 | 5 | CORTANA agent, shifts & chat | ⚪ Not started |
@@ -56,7 +56,7 @@ Change from the brief: the Claude Code process layer (`ClaudeEngine`) moves here
 **Verification (2026-11-28)**
 - [x] 1. `xcodebuild` Debug and universal Release both succeed with zero warnings from our code. The app launches to the dashboard, and the Settings window opens with ⌘, (screenshots checked).
 - [x] 2. With Persian selected, the whole layout mirrors (sidebar on the right), Vazirmatn renders, counts use Persian digits, and Latin model ids stay LTR (screenshot checked).
-- [x] 3. Settings shows the path, version 2.1.332, account `claude.ai · team`, and login expiry. The model picker checks availability. `claude-opus-5-5` was probed live and shows as Available. In code, a failed probe keeps the previous model and shows the reason. The live test `liveUnknownModelIsReported` confirms the real CLI reports an unknown model. *A manual click-through of the failure message in the UI has not been done yet.*
+- [x] 3. Settings shows the path, version 2.1.332, account `claude.ai · team`, and login expiry. `claude-opus-5-5` was probed live and shows as Available. UI-verified 2026-11-28: entering `claude-nonexistent-9` and pressing "Check & use" showed a clear message, and `claude-opus-5-5` stayed selected.
 - [x] 4. `swift test` passes all 49 tests. Opt-in live tests against the real CLI (3) also pass.
 - [x] 5. `ClaudeArgumentTests` and `argumentsAreLockedDown` assert that bypass flags are impossible, including in injected model ids and prompt values.
 - [x] 6. The original logo, icon set, and mascot (4 moods, 2D, plus a procedural RealityKit 3D model) are in the repo, and the footer shows on every screen.
@@ -75,6 +75,17 @@ Change from the brief: the Claude Code process layer (`ClaudeEngine`) moves here
 - CRUD for campuses, terms, subjects, and lessons, with reordering, trash/restore, and confirmations
 - Lesson library per subject, ordered chronologically, with a next-number suggestion
 - Exam dates per subject (a basic `calendar_item`)
+
+**Verification (2026-11-28).** Driven through the real UI with an accessibility automation helper, against a throwaway library (`NEUROVA_DATA_ROOT`), with every result checked in SQLite:
+- [x] 1. Created a learning space, a term, two subjects, three lessons (one with a mixed fa/en title), and an exam through the UI. Quitting and relaunching kept everything (counts 1/2/3). Repository persistence test `persistsAcrossReopen` passes.
+- [x] 2. Lesson → Move to Trash (confirmation shown) → Trash list → Restore worked. Subject → Trash → "Delete forever" asked for confirmation, then removed it. Cascade, restore-ancestors, and "refuse permanent delete outside Trash" are covered by `TrashTests`.
+- [x] 3. `LessonNumberingTests` and `LessonLibraryTests` cover gaps (1,2,5 → 6), ignoring trashed lessons, duplicates, and reorder renumbering. UI check: "Move earlier" on lesson 3 renumbered it to 2.
+- [x] 4. Screenshots checked in English and Persian for the campus page, subject library, editor sheet, Trash, and dashboard. Fixes made during the check:
+  - Breadcrumbs reversed with Persian names → Unicode isolates (`Strings.path`)
+  - Gregorian dates in Persian UI → Solar Hijri
+  - Trash row read as "1" by VoiceOver → explicit label
+  - Lesson rows weren't buttons → now real buttons
+- [x] 5. `swift test` passes all 71 tests (26 store, 15 domain, 30 engine). `MigrationV2Tests` upgrades a real v1 database with data and confirms the pre-migration backup.
 
 **Acceptance**
 1. All CRUD operations persist across relaunch.
@@ -160,10 +171,11 @@ Change from the brief: the Claude Code process layer (`ClaudeEngine`) moves here
 ## Completed tasks
 - 2026-11-28: Phase 0. Discovery, environment verification, and the architecture and roadmap documents (approved).
 - 2026-11-28: Phase 1. XcodeGen project and the NeurovaKit package (Domain, Store, ClaudeEngine) with 49 tests. GRDB migration v1, backups, and integrity checks. ClaudeEngine with process groups, stdin-only content, timeouts, cancellation, failure classification, and a tool policy check. Clay design system, blue "CORTANA" palette, original mascot (2D moods plus RealityKit 3D), app icon, and brand images. Dashboard, Settings, fa/en with RTL, and Vazirmatn. DMG build script.
+- 2026-11-28: Phase 2. Migration v2 (lesson, calendar_item). LibraryRepository with validated CRUD, ordering, two-step trash, cascade, restore-ancestors, and live snapshots. Sidebar learning spaces, campus page (term chips, subject cards), subject library (numbered lesson path, exam dates, countdowns), editor sheets, and Trash. Solar Hijri dates in Persian. Bidi-safe breadcrumbs. String parity check. `NEUROVA_DATA_ROOT` for safe testing.
 
 ## Pending tasks
-- Manual UI click-through of choosing an unavailable model (the logic is covered by code and the live CLI test)
-- Phase 2
+- Phase 3: Import Inbox (the core feature)
+
 
 ## Current blockers
 - None. (`gh` is not installed, but it isn't needed: `git push` works over SSH.)
@@ -190,6 +202,9 @@ Change from the brief: the Claude Code process layer (`ClaudeEngine`) moves here
 | D13 | Primary color is "CORTANA blue" #2F7BFF (user request); violet is kept as an accent | Brand identity |
 | D14 | The mascot is CORTANA's avatar: an original neuron orb, not modeled on any existing character | One friendly character, and no copied IP |
 | D15 | `.strings` tables plus an environment-based lookup, instead of `.xcstrings` | The in-app language switch works independently of the system language |
+| D16 | Persian UI uses the Solar Hijri calendar, English uses Gregorian | What an Iranian student expects for lecture and exam dates |
+| D17 | Lesson order follows lesson number. Manual reorder renumbers 1...n, and duplicates are flagged, never auto-fixed | Number is the user-facing chronology. Never silently change the user's data |
+| D18 | Calendar items (exam dates) are local only, with no system Calendar writes | The brief requires explicit authorization for external events (Phase 8 adds opt-in) |
 
 ## Risks
 - **Handwriting accuracy** on messy Persian and math is the biggest product risk. It is mitigated by the second pass, review flags, and side-by-side review. The notebook fixture is a realistic hard case.
@@ -199,4 +214,4 @@ Change from the brief: the Claude Code process layer (`ClaudeEngine`) moves here
 - **Recipients' machines**: friends need Claude Code installed and logged in with their own account for AI features. Reading notes works without it.
 
 ## Next actions
-1. Phase 2: CRUD for campuses, terms, subjects, and lessons with trash/restore, the lesson library, next-number suggestion, and exam dates (migration v2).
+1. Phase 3: Import Inbox. PDF, image, and text import into a content-addressed store, page rendering, duplicate detection, AI destination suggestion, and transcription with confidence flags and an independent math pass. Test on `Fixtures-private/`.

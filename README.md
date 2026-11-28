@@ -4,7 +4,7 @@
 
 A personal, AI-powered university companion for macOS. NEUROVA turns handwritten Apple Pencil notes (Persian, English, math) into accurate, structured, readable lessons. Its built-in study assistant, **CORTANA**, runs on your own Claude Code installation.
 
-> Status: **Phase 1 complete.** The app shell, design system, database, and Claude Code engine work. Campus/subject management is next. See [state.md](state.md).
+> Status: **Phase 2 complete.** Learning spaces, terms, subjects, lessons, exam dates, and Trash all work. Next is the Import Inbox. See [state.md](state.md).
 
 ## Install (DMG)
 1. Download `NEUROVA-<version>.dmg`, open it, and drag **NEUROVA** into **Applications**.
@@ -15,13 +15,14 @@ Requires macOS 15 or later, on Apple Silicon or Intel.
 
 ## Features
 Already working:
-- English and Persian UI, with full right-to-left layout and the Vazirmatn font
+- Learning spaces → terms → subjects → lessons: create, edit, reorder, Trash with restore, and permanent delete only after confirmation
+- A lesson library per subject: numbered lesson path, next-number suggestion, duplicate warnings, exam dates with countdowns
+- English and Persian UI, with full right-to-left layout and the Vazirmatn font, plus Solar Hijri dates in Persian
 - Playful "clay 3D" design system, an original mascot (2D and real-time 3D), and the app icon
 - Local SQLite database with migrations, a daily backup, a backup before every upgrade, and an integrity check on launch
 - Claude Code engine: detects whether it's installed and logged in, checks model availability, streams responses, enforces timeouts, supports cancellation, and runs with every tool disabled
 
 Planned:
-- Campuses, terms, subjects and lessons
 - Import Inbox: Freeform PDFs, photos and pasted text, with duplicate detection
 - Accurate extraction of Persian and English handwriting and math, with uncertainty flags and side-by-side review
 - Three content layers (lecture, AI enrichment, personal notes) with links back to the source

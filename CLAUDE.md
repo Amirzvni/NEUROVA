@@ -81,6 +81,11 @@ Data flows one way: views → view models → services (actors) → store. Servi
 - The mascot (`MascotView`, `Mascot3DView`) is CORTANA's original avatar: a blue neuron orb with three synapse antennae. Re-render the icon after changing it with `scripts/render-brand.sh`.
 - Layout uses leading/trailing, never left/right. Test every new screen in both RTL and LTR.
 - Persian text: normalize ي→ی, ك→ک, keep ZWNJ, normalize digits for search only (display what the user wrote).
+- Breadcrumbs and any joined user names: use `Strings.path([...])` (Unicode isolates), never plain string joins. Otherwise two Persian names flip order in an LTR UI.
+- Dates go through `Strings.date` / the environment calendar: Solar Hijri in Persian UI, Gregorian in English. Counts go through `Strings.number`.
+- Deletion is always two-step: `trash` (recoverable, confirmed) → `deletePermanently` (only from Trash, confirmed again). The repository refuses permanent deletion of untrashed items.
+- Run `scripts/check-strings.sh` after touching UI text (en and fa must have identical keys). `make-dmg.sh` runs it too.
+- UI testing and dev runs must use a throwaway library: `open -n --env NEUROVA_DATA_ROOT=/tmp/somewhere build/.../NEUROVA.app`. Never test against the real `~/Library/Application Support/NEUROVA`.
 - Comments explain *why*, not *what*.
 
 ## Project structure
