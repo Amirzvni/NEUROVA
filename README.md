@@ -4,7 +4,7 @@
 
 A personal, AI-powered university companion for macOS. NEUROVA turns handwritten Apple Pencil notes (Persian, English, math) into accurate, structured, readable lessons. Its built-in study assistant, **CORTANA**, runs on your own Claude Code installation.
 
-> Status: **Phase 2 complete.** Learning spaces, terms, subjects, lessons, exam dates, and Trash all work. Next is the Import Inbox. See [state.md](state.md).
+> Status: **Phase 3 complete.** Import your handwritten notes. CORTANA reads them with Claude vision, flags anything uncertain, and you review and approve. Next: the lesson reader. See [state.md](state.md).
 
 ## Install (DMG)
 1. Download `NEUROVA-<version>.dmg`, open it, and drag **NEUROVA** into **Applications**.
@@ -15,6 +15,10 @@ Requires macOS 15 or later, on Apple Silicon or Intel.
 
 ## Features
 Already working:
+- **Import Inbox**: drop Freeform PDFs, notebook photos (JPEG/PNG/HEIC) or pasted text, or use "Open With → NEUROVA". Originals are stored read-only, and exact and near-duplicate files are detected
+- **CORTANA reads your notes with Claude vision** (no OCR). Huge Freeform boards are cut into readable tiles. Every formula and number is read twice independently, and anything uncertain is flagged
+- **Review before anything is added**: your handwriting beside the transcription, one-click fixes for flagged readings, and an Approve button that stays disabled until every flag is checked
+- Suggests the right subject and lesson number, and waits safely when Claude is offline, logged out or rate-limited
 - Learning spaces → terms → subjects → lessons: create, edit, reorder, Trash with restore, and permanent delete only after confirmation
 - A lesson library per subject: numbered lesson path, next-number suggestion, duplicate warnings, exam dates with countdowns
 - English and Persian UI, with full right-to-left layout and the Vazirmatn font, plus Solar Hijri dates in Persian
@@ -23,8 +27,6 @@ Already working:
 - Claude Code engine: detects whether it's installed and logged in, checks model availability, streams responses, enforces timeouts, supports cancellation, and runs with every tool disabled
 
 Planned:
-- Import Inbox: Freeform PDFs, photos and pasted text, with duplicate detection
-- Accurate extraction of Persian and English handwriting and math, with uncertainty flags and side-by-side review
 - Three content layers (lecture, AI enrichment, personal notes) with links back to the source
 - A textbook-style reader with LaTeX math, version history and PDF export
 - CORTANA chat, Start/End Shift, flashcards, FSRS spaced repetition, quizzes, exam preparation, search and planner

@@ -22,8 +22,10 @@ Read `docs/ARCHITECTURE.md` before touching data, import, or agent code.
 | Database | SQLite via GRDB.swift (migrations, FTS5, WAL, online backup) | Robust migrations; SwiftData lacks control we need |
 | Files | Content-addressed store (SHA-256), originals read-only | Never overwrite or lose originals |
 | PDF | PDFKit (render pages, text layer) | Native |
-| Local OCR | Apple Vision, **English/layout only** | Vision has no Persian (`fa-IR`) support, verified 2026-11-28 |
-| Handwriting/Persian/math extraction | Claude multimodal through Claude Code | Only engine that handles mixed fa/en handwriting + math |
+| OCR | **None. Do not add OCR or text-extraction libraries** (user decision) | Unreliable on handwriting; Apple Vision has no Persian |
+| Reading notes (handwriting, Persian, math) | **Only Claude vision via Claude Code.** Local code only stores, renders, finds ink and tiles; it never reads text | Only engine that handles mixed fa/en handwriting + math |
+| Large canvases | Freeform exports one giant page → `ContentDetector` cuts ink regions into ≤1568 px tiles; each tile is sent with the outlined overview for context | Claude downsizes images >1568 px, which would make handwriting unreadable |
+| Temp images | Tile renders are deleted after an import is approved/discarded (originals + small overview kept; tiles re-render on demand) | No file pile-up (user request) |
 | Reader | Bundled offline HTML template in `WKWebView` + KaTeX (bundled, no network) | Best bidi + math typography, native PDF export via `createPDF` |
 | Persian font | Vazirmatn (OFL, bundled) | Quality Persian typography |
 | Spaced repetition | FSRS (open-spaced-repetition reference, ported/tested) | Established algorithm |

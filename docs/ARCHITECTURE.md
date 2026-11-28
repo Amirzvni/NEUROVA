@@ -94,7 +94,7 @@ cwd = jobs/<taskId>/   (contains only copies of the pages this task needs)
 
 ## 4. Note extraction pipeline
 
-1. **Ingest** (local, no AI): validate the type by magic bytes, hash it, check for an exact duplicate, store the original read-only, render pages (PDFKit, about 200 dpi), extract any text layer, run Vision English OCR, and compute a perceptual hash per page for near-duplicate detection.
+1. **Ingest** (local, no AI): validate the type by magic bytes, hash it, check for an exact duplicate, store the original read-only, render pages (PDFKit, about 200 dpi), extract any text layer, find ink regions and cut large canvases (Freeform boards) into tiles of at most 1568 px, and compute a perceptual hash per page for near-duplicate detection. There is no OCR: Claude vision does all reading.
 2. **Route** (AI, cheap model): take page thumbnails plus the list of campuses, terms, subjects and recent lesson titles. Return `{subjectId?, newSubjectSuggestion?, lessonNumberSuggestion, isContinuationOf?, confidence, reason}`. The user confirms.
 3. **Transcribe** (AI, default Opus, one page at a time): return lecture blocks with per-block confidence, source region and an explicit `uncertainties[]` list. The prompt says: transcribe, do not improve, do not complete, and mark what you cannot read.
 4. **Verify math** (AI, independent second pass on formula and number blocks): the second transcription is compared symbol by symbol after LaTeX normalization. Any disagreement becomes a `review_flag` with both candidates.
