@@ -8,7 +8,10 @@ struct CampusView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.strings) private var s
     @State private var selectedTermId: String?
-    @State private var path: [String] = []   // subject ids
+    @State private var path = NavigationPath()
+
+    struct SubjectRoute: Hashable { let id: String }
+    struct LessonRoute: Hashable { let id: String }
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -19,20 +22,31 @@ struct CampusView: View {
                     Color.clear
                 }
             }
-            .navigationDestination(for: String.self) { subjectId in
-                SubjectView(subjectId: subjectId) { path.removeAll { $0 == subjectId } }
+            .navigationDestination(for: SubjectRoute.self) { route in
+                SubjectView(subjectId: route.id, onGone: { path = NavigationPath() },
+                            onOpenLesson: { path.append(LessonRoute(id: $0)) })
+            }
+            .navigationDestination(for: LessonRoute.self) { route in
+                LessonReaderView(lessonId: route.id)
             }
         }
-        .onAppear(perform: openPendingSubject)
-        .onChange(of: model.pendingSubjectId) { _, _ in openPendingSubject() }
+        .task { await Task.yield(); try? await Task.sleep(for: .milliseconds(50)); openPendingSubject() }   // NavigationStack ignores path changes in its first onAppear
+        .onChange(of: model.pendingSubjectId) { _, new in
+            guard new != nil else { return }
+            Task { try? await Task.sleep(for: .milliseconds(50)); openPendingSubject() }
+        }
     }
 
     /// After approving an import, jump straight to the lesson's subject.
     private func openPendingSubject() {
+        // Idempotent: the pending route is cleared only when the destination actually appears
+        // (SubjectView / LessonReaderView), because early path changes can be dropped while the stack settles.
         guard let id = model.pendingSubjectId, let node = model.library.campus(campusId) else { return }
-        model.pendingSubjectId = nil
         if let term = node.terms.first(where: { $0.subjects.contains { $0.id == id } }) { selectedTermId = term.id }
-        path = [id]
+        var newPath = NavigationPath()
+        newPath.append(SubjectRoute(id: id))
+        if let lesson = model.pendingLessonId { newPath.append(LessonRoute(id: lesson)) }
+        path = newPath
     }
 
     private func content(_ node: CampusNode) -> some View {
@@ -126,7 +140,7 @@ struct CampusView: View {
             let columns = [GridItem(.adaptive(minimum: 220), spacing: Metrics.l)]
             LazyVGrid(columns: columns, alignment: .leading, spacing: Metrics.l) {
                 ForEach(t.subjects) { summary in
-                    Button { path.append(summary.id) } label: { SubjectCard(summary: summary) }
+                    Button { path.append(SubjectRoute(id: summary.id)) } label: { SubjectCard(summary: summary) }
                         .buttonStyle(PressableCardStyle())
                         .contextMenu {
                             Button(s("common.edit")) { model.editor = .subject(summary.subject, isNew: false) }

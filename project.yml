@@ -36,6 +36,8 @@ targets:
         product: NeurovaImport
       - package: NeurovaKit
         product: Cortana
+      - package: NeurovaKit
+        product: NeurovaReader
     info:
       path: App/Info.plist
       properties:
@@ -48,8 +50,8 @@ targets:
       base:
         PRODUCT_NAME: NEUROVA
         PRODUCT_BUNDLE_IDENTIFIER: app.neurova.NEUROVA
-        MARKETING_VERSION: "0.3.0"
-        CURRENT_PROJECT_VERSION: "3"
+        MARKETING_VERSION: "0.4.0"
+        CURRENT_PROJECT_VERSION: "4"
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: NEUROVA
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.education

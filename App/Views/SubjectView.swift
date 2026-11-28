@@ -6,6 +6,7 @@ import SwiftUI
 struct SubjectView: View {
     let subjectId: String
     var onGone: () -> Void
+    var onOpenLesson: (String) -> Void = { _ in }
     @Environment(AppModel.self) private var model
     @Environment(\.strings) private var s
     @State private var detail: SubjectDetail?
@@ -21,7 +22,10 @@ struct SubjectView: View {
         }
         .background(Palette.background)
         .navigationTitle(detail?.subject.name ?? "")
-        .task(id: subjectId) { await observe() }
+        .task(id: subjectId) {
+            if model.pendingSubjectId == subjectId, model.pendingLessonId == nil { model.pendingSubjectId = nil }
+            await observe()
+        }
     }
 
     private func observe() async {
@@ -120,14 +124,15 @@ struct SubjectView: View {
             } else {
                 VStack(spacing: 0) {
                     ForEach(Array(d.lessons.enumerated()), id: \.element.id) { index, lesson in
-                        Button { model.presentEdit(lesson, in: d) } label: {
+                        Button { onOpenLesson(lesson.id) } label: {
                             LessonPathRow(lesson: lesson, accent: d.subject.color, isFirst: index == 0,
                                           isLast: index == d.lessons.count - 1,
                                           duplicate: d.duplicateNumbers.contains(lesson.number))
                         }
                         .buttonStyle(PressableCardStyle())
                         .contextMenu {
-                                Button(s("common.edit")) { model.presentEdit(lesson, in: d) }
+                                Button(s("reader.open")) { onOpenLesson(lesson.id) }
+                                Button(s("lesson.editDetails")) { model.presentEdit(lesson, in: d) }
                                 Button(s("common.moveEarlier")) { model.moveLesson(lesson.id, in: d, by: -1) }
                                     .disabled(index == 0)
                                 Button(s("common.moveLater")) { model.moveLesson(lesson.id, in: d, by: 1) }

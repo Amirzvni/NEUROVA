@@ -2,6 +2,7 @@ import ClaudeEngine
 import Cortana
 import Foundation
 import NeurovaDomain
+import NeurovaReader
 import NeurovaStore
 import Observation
 import os
@@ -33,6 +34,7 @@ final class AppModel {
     private(set) var modelValidations: [String: ModelValidation] = [:]
     private(set) var validatingModel: String?
     var claudeBinaryOverride: String = "" { didSet { persist(.claudeBinaryOverride, claudeBinaryOverride) } }
+    var readerPreferences = ReaderPreferences() { didSet { persist(.readerPreferences, readerPreferences) } }
 
     private(set) var claude = ClaudeStatus()
     private(set) var library = LibrarySnapshot()
@@ -43,6 +45,7 @@ final class AppModel {
     var inbox: [ImportSummary] = []
     /// Set before navigating to a campus so CampusView opens this subject.
     var pendingSubjectId: String?
+    var pendingLessonId: String?
     var pipeline: ImportPipeline?
     var claudeAI: DynamicClaudeAI?
     var inboxTask: Task<Void, Never>?
@@ -94,6 +97,7 @@ final class AppModel {
         selectedModel = (try? repo.value(.selectedModel, as: String.self)) ?? ModelCatalog.preferredDefault
         modelValidations = (try? repo.value(.modelValidations, as: [String: ModelValidation].self)) ?? [:]
         claudeBinaryOverride = (try? repo.value(.claudeBinaryOverride, as: String.self)) ?? ""
+        readerPreferences = (try? repo.value(.readerPreferences, as: ReaderPreferences.self)) ?? ReaderPreferences()
     }
 
     private func persist<T: Codable & Sendable>(_ key: SettingKey, _ value: T) {

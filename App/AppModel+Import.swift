@@ -134,6 +134,7 @@ extension AppModel {
     func openLesson(_ lessonId: String) {
         guard let loc = try? libraryRepository?.location(ofLesson: lessonId) else { return }
         pendingSubjectId = loc.subjectId
+        pendingLessonId = lessonId
         route = .campus(loc.campusId)
     }
 

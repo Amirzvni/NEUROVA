@@ -1,0 +1,261 @@
+import NeurovaDomain
+import NeurovaImport
+import NeurovaReader
+import NeurovaStore
+import SwiftUI
+import UniformTypeIdentifiers
+
+/// A lesson read like a textbook: lecture content, CORTANA's additions and your notes, clearly separated.
+struct LessonReaderView: View {
+    let lessonId: String
+    @Environment(AppModel.self) private var model
+    @Environment(\.strings) private var s
+    @State private var reading: LessonReading?
+    @State private var controller = ReaderController()
+    @State private var search = ""
+    @State private var matches: Int?
+    @State private var sheet: ReaderSheet?
+    @State private var showPrefs = false
+    @State private var showTOC = true
+    @State private var exporting = false
+
+    enum ReaderSheet: Identifiable {
+        case source([SourceRef]), note(id: String?, anchor: String?, body: String), edit(LectureBlock), enrichment(EnrichmentBlock), versions
+        var id: String {
+            switch self {
+            case .source(let r): "source-\(r.first?.blockId ?? "")"
+            case .note(let id, let a, _): "note-\(id ?? a ?? "")"
+            case .edit(let b): "edit-\(b.id)"
+            case .enrichment(let e): "enr-\(e.id)"
+            case .versions: "versions"
+            }
+        }
+    }
+
+    var body: some View {
+        Group {
+            if let reading { content(reading) } else { ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity) }
+        }
+        .background(Palette.background)
+        .task(id: lessonId) {
+            if model.pendingLessonId == lessonId { model.pendingLessonId = nil; model.pendingSubjectId = nil }   // navigation arrived
+            await observe()
+        }
+        .sheet(item: $sheet) { which in sheetView(which).environment(model).environment(\.strings, s)
+            .environment(\.layoutDirection, s.language.isRightToLeft ? .rightToLeft : .leftToRight) }
+    }
+
+    private func observe() async {
+        guard let db = model.database else { return }
+        do { for try await r in LessonContentRepository(db).observeReading(lessonId) { reading = r } }
+        catch { model.alertMessage = s("error.loadFailed") }
+    }
+
+    // MARK: Layout
+
+    private func content(_ r: LessonReading) -> some View {
+        VStack(spacing: 0) {
+            toolbar(r)
+            banners(r)
+            Divider()
+            if let version = r.version {
+                HStack(spacing: 0) {
+                    if showTOC { toc(r, version).frame(width: 230); Divider() }
+                    ReaderWebView(html: html(r, version), controller: controller) { handle($0, r) }
+                        .background(Palette.surface)
+                }
+            } else {
+                EmptyState(mood: .sleepy, title: s("reader.empty.title"), message: s("reader.empty.body"),
+                           actionTitle: s("nav.inbox")) { model.route = .inbox }
+                    .padding(Metrics.xxl)
+                Spacer()
+            }
+        }
+    }
+
+    private func toolbar(_ r: LessonReading) -> some View {
+        HStack(spacing: Metrics.m) {
+            Button { showTOC.toggle() } label: { Image(systemName: "sidebar.leading") }
+                .accessibilityLabel(s("reader.contents"))
+            VStack(alignment: .leading, spacing: 0) {
+                Text(s("reader.lessonLine", s.number(r.lesson.number)) + " · " + s.isolate(r.lesson.title)).nFont(.headline).foregroundStyle(Palette.textPrimary).lineLimit(1)
+                Text(s.path(r.path)).nFont(.caption).foregroundStyle(Palette.textSecondary).lineLimit(1)
+            }
+            Spacer()
+            HStack(spacing: 4) {
+                Image(systemName: "magnifyingglass").foregroundStyle(Palette.textSecondary)
+                TextField(s("reader.search"), text: $search).textFieldStyle(.plain).frame(width: 150)
+                    .onSubmit { Task { matches = await controller.find(search) } }
+                if let matches { Text(s("reader.matches", s.number(matches))).nFont(.caption).foregroundStyle(Palette.textSecondary) }
+            }
+            .padding(6).background(RoundedRectangle(cornerRadius: 8).fill(Palette.surface))
+            Button { addBookmark(r) } label: { Image(systemName: "bookmark") }.accessibilityLabel(s("reader.bookmark"))
+            Button { showPrefs.toggle() } label: { Image(systemName: "textformat.size") }
+                .accessibilityLabel(s("reader.prefs"))
+                .popover(isPresented: $showPrefs) { ReaderPrefsView().environment(model).environment(\.strings, s).padding() }
+            Button { sheet = .versions } label: { Label(s("reader.versions", s.number(r.versionCount)), systemImage: "clock.arrow.circlepath") }
+            Button { exportPDF(r) } label: { Image(systemName: exporting ? "hourglass" : "square.and.arrow.up") }
+                .disabled(exporting || r.version == nil).accessibilityLabel(s("reader.exportPDF"))
+        }
+        .buttonStyle(.borderless)
+        .padding(.horizontal, Metrics.l).padding(.vertical, Metrics.s)
+    }
+
+    @ViewBuilder private func banners(_ r: LessonReading) -> some View {
+        if r.composing {
+            banner(icon: "sparkles", text: s("reader.composing"), color: Palette.primary) { ProgressView().controlSize(.small) }
+        } else if let error = r.composeError {
+            banner(icon: "exclamationmark.triangle.fill", text: s("reader.composeFailed", error), color: Palette.coral) {
+                Button(s("import.retry")) { recompose() }.buttonStyle(ClaySecondaryButtonStyle())
+            }
+        }
+        if let v = r.version, v.createdBy == .cortana, let report = v.report, !report.isClean {
+            banner(icon: "checkmark.shield.fill", text: reportText(report), color: Palette.teal) { EmptyView() }
+        }
+        if r.lesson.status == .inReview, r.version != nil, !r.composing {
+            banner(icon: "eye.fill", text: s("reader.reviewPrompt"), color: Palette.sunLip) {
+                Button(s("reader.publish")) { publish() }.buttonStyle(ClayButtonStyle(fill: Palette.teal, lip: Palette.tealLip))
+            }
+        }
+    }
+
+    private func banner<A: View>(icon: String, text: String, color: Color, @ViewBuilder action: () -> A) -> some View {
+        HStack(spacing: Metrics.m) {
+            Image(systemName: icon).foregroundStyle(color)
+            Text(text).nFont(.callout).foregroundStyle(Palette.textPrimary).fixedSize(horizontal: false, vertical: true)
+            Spacer()
+            action()
+        }
+        .padding(.horizontal, Metrics.l).padding(.vertical, Metrics.s)
+        .background(color.opacity(0.1))
+    }
+
+    private func reportText(_ r: CompositionReport) -> String {
+        var parts: [String] = []
+        if r.restoredSources > 0 { parts.append(s("report.restored", s.number(r.restoredSources))) }
+        if r.revertedToOriginal > 0 { parts.append(s("report.reverted", s.number(r.revertedToOriginal))) }
+        if r.movedToEnrichment > 0 { parts.append(s("report.moved", s.number(r.movedToEnrichment))) }
+        if r.trimmedEnrichment + r.droppedUnanchored > 0 { parts.append(s("report.trimmed", s.number(r.trimmedEnrichment + r.droppedUnanchored))) }
+        return s("report.prefix") + " " + parts.joined(separator: s("list.separator"))
+    }
+
+    private func toc(_ r: LessonReading, _ v: LessonVersion) -> some View {
+        List {
+            Section(s("reader.contents")) {
+                ForEach(Array(v.lecture.sections.enumerated()), id: \.element.id) { i, sec in
+                    Button { controller.scrollTo(sec.id) } label: {
+                        Text(sec.title ?? s("reader.part", s.number(i + 1))).nFont(.callout).lineLimit(2)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            if !r.bookmarks.isEmpty {
+                Section(s("reader.bookmarks")) {
+                    ForEach(r.bookmarks) { b in
+                        Button { controller.scrollTo(b.blockId.map { "b-\($0)" } ?? b.label) } label: {
+                            Label(b.label, systemImage: "bookmark.fill").nFont(.callout).lineLimit(1)
+                        }
+                        .buttonStyle(.plain)
+                        .contextMenu { Button(s("common.delete"), role: .destructive) { try? LessonContentRepository(model.database!).removeBookmark(b.id) } }
+                    }
+                }
+            }
+            if !r.notes.isEmpty {
+                Section(s("reader.notes")) {
+                    ForEach(r.notes) { n in
+                        Button { n.anchorBlockId.map { controller.scrollTo("b-\($0)") } } label: {
+                            Text(n.body).nFont(.callout).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+        }
+        .listStyle(.sidebar)
+    }
+
+    // MARK: Rendering
+
+    private func html(_ r: LessonReading, _ v: LessonVersion) -> String {
+        LessonHTML.render(
+            title: r.lesson.title,
+            subtitle: s("reader.lessonLine", s.number(r.lesson.number)) + " · " + s.path(r.path) + " · "
+                + s("reader.versionLine", s.number(v.number), s("author.\(v.createdBy.rawValue)")),
+            lecture: v.lecture, enrichment: v.enrichment,
+            notes: r.notes.map { ReaderNote(id: $0.id, anchorBlockId: $0.anchorBlockId, body: $0.body) },
+            highlighted: Set(r.highlights.map(\.blockId)), labels: labels, prefs: model.readerPreferences,
+            uiRightToLeft: s.language.isRightToLeft)
+    }
+
+    private var labels: ReaderLabels {
+        ReaderLabels(cortana: "CORTANA", yourNote: s("reader.yourNote"), source: s("reader.source"), addNote: s("reader.addNote"),
+                     highlight: s("reader.highlight"), definition: s("block.definition"), example: s("block.example"),
+                     diagram: s("block.diagram"), edit: s("common.edit"))
+    }
+
+    // MARK: Actions
+
+    private func handle(_ action: ReaderWebView.ReaderAction, _ r: LessonReading) {
+        guard let v = r.version, let db = model.database else { return }
+        let repo = LessonContentRepository(db)
+        func block(_ id: String) -> LectureBlock? { v.lecture.blocks.first { $0.id == id } }
+        switch action {
+        case .source(let id): if let b = block(id) { sheet = .source(b.sources) }
+        case .addNote(let id): sheet = .note(id: nil, anchor: id, body: "")
+        case .highlight(let id): _ = try? repo.toggleHighlight(lessonId: lessonId, blockId: id)
+        case .edit(let id): if let b = block(id) { sheet = .edit(b) }
+        case .editNote(let id): if let n = r.notes.first(where: { $0.id == id }) { sheet = .note(id: n.id, anchor: n.anchorBlockId, body: n.body) }
+        case .enrichment(let id): if let e = v.enrichment.blocks.first(where: { $0.id == id }) { sheet = .enrichment(e) }
+        }
+    }
+
+    private func addBookmark(_ r: LessonReading) {
+        Task {
+            let section = await controller.visibleSection()
+            let title = r.version?.lecture.sections.first { $0.id == section }?.title ?? r.lesson.title
+            let firstBlock = r.version?.lecture.sections.first { $0.id == section }?.blocks.first?.id
+            try? LessonContentRepository(model.database!).addBookmark(lessonId: lessonId, blockId: firstBlock, label: title)
+        }
+    }
+
+    private func publish() {
+        do { try LessonContentRepository(model.database!).publish(lessonId) } catch { model.alertMessage = s("error.saveFailed") }
+    }
+
+    private func recompose() {
+        guard let p = model.pipeline else { return }
+        Task { try? await p.recompose(lessonId: lessonId) }
+    }
+
+    private func exportPDF(_ r: LessonReading) {
+        guard let v = r.version else { return }
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.pdf]
+        panel.nameFieldStringValue = "\(r.lesson.number) - \(r.lesson.title).pdf"
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        var prefs = model.readerPreferences
+        prefs.theme = .light
+        let html = LessonHTML.render(title: r.lesson.title, subtitle: s("reader.lessonLine", s.number(r.lesson.number)) + " · " + s.path(r.path),
+                                     lecture: v.lecture, enrichment: v.enrichment,
+                                     notes: r.notes.map { ReaderNote(id: $0.id, anchorBlockId: $0.anchorBlockId, body: $0.body) },
+                                     highlighted: Set(r.highlights.map(\.blockId)), labels: labels, prefs: prefs,
+                                     uiRightToLeft: s.language.isRightToLeft, forPrint: true)
+        exporting = true
+        Task {
+            let ok = await PDFExporter.export(html: html, to: url)
+            exporting = false
+            if ok { NSWorkspace.shared.activateFileViewerSelecting([url]) } else { model.alertMessage = s("reader.exportFailed") }
+        }
+    }
+
+    @ViewBuilder private func sheetView(_ which: ReaderSheet) -> some View {
+        switch which {
+        case .source(let refs): SourceSheet(refs: refs)
+        case .note(let id, let anchor, let body): NoteSheet(lessonId: lessonId, noteId: id, anchor: anchor, initial: body)
+        case .edit(let b): BlockEditSheet(lessonId: lessonId, block: b)
+        case .enrichment(let e): EnrichmentSheet(lessonId: lessonId, block: e)
+        case .versions: VersionsSheet(lessonId: lessonId)
+        }
+    }
+}
