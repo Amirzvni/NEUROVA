@@ -12,7 +12,7 @@ public struct Campus: Identifiable, Hashable, Codable, Sendable {
     public var trashedAt: Date?
 
     public init(
-        id: String = UUID().uuidString, name: String, icon: String = "building.columns",
+        id: String = UUID().uuidString, name: String, icon: String = "building.columns.fill",
         color: String = "blue", sortOrder: Int = 0, createdAt: Date = .now,
         updatedAt: Date = .now, trashedAt: Date? = nil
     ) {
@@ -61,7 +61,7 @@ public struct Subject: Identifiable, Hashable, Codable, Sendable {
 
     public init(
         id: String = UUID().uuidString, termId: String, name: String,
-        primaryLanguage: ContentLanguage = .mixed, color: String = "teal", icon: String = "book",
+        primaryLanguage: ContentLanguage = .mixed, color: String = "teal", icon: String = "book.closed.fill",
         sortOrder: Int = 0, createdAt: Date = .now, updatedAt: Date = .now, trashedAt: Date? = nil
     ) {
         self.id = id; self.termId = termId; self.name = name; self.primaryLanguage = primaryLanguage

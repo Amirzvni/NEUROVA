@@ -118,6 +118,31 @@ public final class AppDatabase: Sendable {
                 t.column("updated_at", .datetime).notNull()
             }
         }
+        m.registerMigration("v2_lessons_calendar") { db in
+            try db.create(table: "lesson") { t in
+                t.primaryKey("id", .text)
+                t.column("subject_id", .text).notNull().indexed().references("subject", onDelete: .cascade)
+                t.column("number", .integer).notNull()
+                t.column("title", .text).notNull()
+                t.column("lecture_date", .date)
+                t.column("status", .text).notNull().defaults(to: "draft")
+                t.column("created_at", .datetime).notNull()
+                t.column("updated_at", .datetime).notNull()
+                t.column("trashed_at", .datetime)
+            }
+            try db.create(index: "lesson_subject_number", on: "lesson", columns: ["subject_id", "number"])
+            try db.create(table: "calendar_item") { t in
+                t.primaryKey("id", .text)
+                t.column("subject_id", .text).indexed().references("subject", onDelete: .cascade)
+                t.column("kind", .text).notNull()
+                t.column("title", .text).notNull()
+                t.column("due_at", .datetime).notNull()
+                t.column("notes", .text).notNull().defaults(to: "")
+                t.column("created_at", .datetime).notNull()
+                t.column("updated_at", .datetime).notNull()
+            }
+            try db.create(index: "calendar_item_due", on: "calendar_item", columns: ["due_at"])
+        }
         return m
     }
 }
@@ -138,6 +163,18 @@ extension Term: FetchableRecord, PersistableRecord {
 
 extension Subject: FetchableRecord, PersistableRecord {
     public static let databaseTableName = "subject"
+    public static let databaseColumnDecodingStrategy = DatabaseColumnDecodingStrategy.convertFromSnakeCase
+    public static let databaseColumnEncodingStrategy = DatabaseColumnEncodingStrategy.convertToSnakeCase
+}
+
+extension Lesson: FetchableRecord, PersistableRecord {
+    public static let databaseTableName = "lesson"
+    public static let databaseColumnDecodingStrategy = DatabaseColumnDecodingStrategy.convertFromSnakeCase
+    public static let databaseColumnEncodingStrategy = DatabaseColumnEncodingStrategy.convertToSnakeCase
+}
+
+extension CalendarItem: FetchableRecord, PersistableRecord {
+    public static let databaseTableName = "calendar_item"
     public static let databaseColumnDecodingStrategy = DatabaseColumnDecodingStrategy.convertFromSnakeCase
     public static let databaseColumnEncodingStrategy = DatabaseColumnEncodingStrategy.convertToSnakeCase
 }

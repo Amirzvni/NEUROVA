@@ -14,7 +14,7 @@ private func tempPaths() -> AppPaths {
         let paths = tempPaths()
         let (db, report) = try AppDatabase.open(paths: paths)
         #expect(report.createdNewDatabase)
-        #expect(report.appliedMigrations == ["v1_hierarchy_settings"])
+        #expect(report.appliedMigrations == ["v1_hierarchy_settings", "v2_lessons_calendar"])
         #expect(report.preMigrationBackup == nil)
         let tables = try db.writer.read { try String.fetchAll($0, sql: "SELECT name FROM sqlite_master WHERE type='table'") }
         for t in ["campus", "term", "subject", "setting"] { #expect(tables.contains(t)) }
@@ -26,14 +26,14 @@ private func tempPaths() -> AppPaths {
         let paths = tempPaths()
         do {
             let (db, _) = try AppDatabase.open(paths: paths)
-            try HierarchyRepository(db).insert(Campus(name: "دانشگاه مهر البرز"))
+            try LibraryRepository(db).save(Campus(name: "دانشگاه مهر البرز"))
             try db.close()
         }
         let (db, report) = try AppDatabase.open(paths: paths)
         #expect(!report.createdNewDatabase)
         #expect(report.appliedMigrations.isEmpty)
         #expect(report.preMigrationBackup == nil)
-        #expect(try HierarchyRepository(db).campuses().map(\.name) == ["دانشگاه مهر البرز"])
+        #expect(try LibraryRepository(db).snapshot().campuses.map(\.campus.name) == ["دانشگاه مهر البرز"])
     }
 
     @Test func pendingMigrationOnExistingDatabaseBacksUpFirst() throws {
@@ -64,16 +64,16 @@ private func tempPaths() -> AppPaths {
     @Test func backupAndRestoreRoundTrip() throws {
         let paths = tempPaths()
         let (db, _) = try AppDatabase.open(paths: paths)
-        let repo = HierarchyRepository(db)
-        try repo.insert(Campus(name: "Sharif"))
+        let repo = LibraryRepository(db)
+        try repo.save(Campus(name: "Sharif"))
         let manager = BackupManager(directory: paths.backups)
         let backup = try manager.backup(from: db.writer, reason: .manual)
-        try repo.insert(Campus(name: "Added after backup"))
+        try repo.save(Campus(name: "Added after backup"))
         try db.close()
 
         try BackupManager.restore(backup: backup, to: paths.database)
         let (restored, _) = try AppDatabase.open(paths: paths)
-        #expect(try HierarchyRepository(restored).campuses().map(\.name) == ["Sharif"])
+        #expect(try LibraryRepository(restored).snapshot().campuses.map(\.campus.name) == ["Sharif"])
         // The replaced database is kept, never deleted.
         let siblings = try FileManager.default.contentsOfDirectory(atPath: paths.root.path)
         #expect(siblings.contains { $0.hasPrefix("neurova.sqlite.replaced-") })
@@ -135,23 +135,23 @@ private func tempPaths() -> AppPaths {
 
     @Test func countsIgnoreTrashedAndCascadeDeletes() throws {
         let db = try AppDatabase.inMemory()
-        let repo = HierarchyRepository(db)
+        let repo = LibraryRepository(db)
         let campus = Campus(name: "Economics University")
-        try repo.insert(campus)
-        try repo.insert(Campus(name: "Old", trashedAt: .now))
+        try repo.save(campus)
+        try repo.save(Campus(name: "Old", trashedAt: .now))
         let term = Term(campusId: campus.id, name: "Fall 1405")
-        try repo.insert(term)
-        try repo.insert(Subject(termId: term.id, name: "اقتصاد کلان", primaryLanguage: .persian))
-        #expect(try repo.counts() == HierarchyCounts(campuses: 1, terms: 1, subjects: 1))
+        try repo.save(term)
+        try repo.save(Subject(termId: term.id, name: "اقتصاد کلان", primaryLanguage: .persian))
+        #expect(try repo.snapshot().counts == HierarchyCounts(campuses: 1, terms: 1, subjects: 1))
 
         _ = try db.writer.write { try Campus.deleteOne($0, key: campus.id) }
-        #expect(try repo.counts() == HierarchyCounts(campuses: 0, terms: 0, subjects: 0))
+        #expect(try repo.snapshot().counts == HierarchyCounts(campuses: 0, terms: 0, subjects: 0))
     }
 
     @Test func foreignKeysAreEnforced() throws {
         let db = try AppDatabase.inMemory()
         #expect(throws: (any Error).self) {
-            try HierarchyRepository(db).insert(Term(campusId: "missing", name: "x"))
+            try LibraryRepository(db).save(Term(campusId: "missing", name: "x"))
         }
     }
 }

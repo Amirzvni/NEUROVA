@@ -30,42 +30,6 @@ public struct SettingsRepository: Sendable {
     }
 }
 
-public struct HierarchyCounts: Sendable, Equatable {
-    public var campuses = 0, terms = 0, subjects = 0
-    public init(campuses: Int = 0, terms: Int = 0, subjects: Int = 0) {
-        self.campuses = campuses; self.terms = terms; self.subjects = subjects
-    }
-}
-
-/// Phase 1 subset of hierarchy access. Full CRUD lands in Phase 2.
-public struct HierarchyRepository: Sendable {
-    let db: AppDatabase
-    public init(_ db: AppDatabase) { self.db = db }
-
-    public func counts() throws -> HierarchyCounts {
-        try db.writer.read(Self.fetchCounts)
-    }
-
-    /// Live counts for the dashboard.
-    public func observeCounts() -> AsyncValueObservation<HierarchyCounts> {
-        ValueObservation.tracking(Self.fetchCounts).values(in: db.writer)
-    }
-
-    static func fetchCounts(_ db: Database) throws -> HierarchyCounts {
-        HierarchyCounts(
-            campuses: try Campus.filter(Column("trashed_at") == nil).fetchCount(db),
-            terms: try Term.filter(Column("trashed_at") == nil).fetchCount(db),
-            subjects: try Subject.filter(Column("trashed_at") == nil).fetchCount(db))
-    }
-
-    public func insert(_ campus: Campus) throws { try db.writer.write { try campus.insert($0) } }
-    public func insert(_ term: Term) throws { try db.writer.write { try term.insert($0) } }
-    public func insert(_ subject: Subject) throws { try db.writer.write { try subject.insert($0) } }
-    public func campuses() throws -> [Campus] {
-        try db.writer.read { try Campus.order(Column("sort_order"), Column("created_at")).fetchAll($0) }
-    }
-}
-
 extension JSONEncoder {
     static var neurova: JSONEncoder {
         let e = JSONEncoder(); e.dateEncodingStrategy = .iso8601; e.outputFormatting = [.sortedKeys]; return e

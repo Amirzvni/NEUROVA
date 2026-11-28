@@ -6,8 +6,12 @@ public struct AppPaths: Sendable, Hashable {
 
     public init(root: URL) { self.root = root }
 
-    /// `~/Library/Application Support/NEUROVA`
+    /// `~/Library/Application Support/NEUROVA`, or `NEUROVA_DATA_ROOT` when set
+    /// (used for development and UI testing so a real library is never touched).
     public static func standard() throws -> AppPaths {
+        if let override = ProcessInfo.processInfo.environment["NEUROVA_DATA_ROOT"], override.hasPrefix("/") {
+            return AppPaths(root: URL(fileURLWithPath: override, isDirectory: true))
+        }
         let base = try FileManager.default.url(
             for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
         return AppPaths(root: base.appendingPathComponent("NEUROVA", isDirectory: true))
