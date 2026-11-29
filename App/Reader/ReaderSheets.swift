@@ -105,7 +105,7 @@ struct NoteSheet: View {
         .onAppear { text = initial }
         .confirmationDialog(s("reader.deleteNote"), isPresented: $confirmDelete, titleVisibility: .visible) {
             Button(s("common.delete"), role: .destructive) {
-                if let noteId { try? LessonContentRepository(model.database!).deleteNote(noteId) }
+                if let noteId { try? model.lessonContent?.deleteNote(noteId) }
                 dismiss()
             }
         }
@@ -113,7 +113,7 @@ struct NoteSheet: View {
 
     private func save() {
         do {
-            try LessonContentRepository(model.database!).saveNote(id: noteId, lessonId: lessonId, anchorBlockId: anchor, body: text)
+            try model.lessonContent?.saveNote(id: noteId, lessonId: lessonId, anchorBlockId: anchor, body: text)
             dismiss()
         } catch { self.error = s("validation.emptyName") }
     }
@@ -152,7 +152,7 @@ struct BlockEditSheet: View {
         var b = block
         b.text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         b.latex = latex.trimmingCharacters(in: .whitespaces).isEmpty ? nil : latex
-        do { try LessonContentRepository(model.database!).updateLectureBlock(lessonId: lessonId, b); dismiss() }
+        do { try model.lessonContent?.updateLectureBlock(lessonId: lessonId, b); dismiss() }
         catch { self.error = s("error.saveFailed") }
     }
 }
@@ -180,7 +180,7 @@ struct EnrichmentSheet: View {
     }
 
     private func update(_ value: String?) {
-        try? LessonContentRepository(model.database!).updateEnrichment(lessonId: lessonId, blockId: block.id, text: value)
+        try? model.lessonContent?.updateEnrichment(lessonId: lessonId, blockId: block.id, text: value)
         dismiss()
     }
 }
@@ -221,10 +221,10 @@ struct VersionsSheet: View {
         .padding(Metrics.xl)
         .frame(width: 820, height: 560)
         .background(Palette.background)
-        .onAppear { versions = (try? LessonContentRepository(model.database!).versions(lessonId)) ?? []; selected = versions.dropFirst().first?.id }
+        .onAppear { versions = (try? model.lessonContent?.versions(lessonId)) ?? []; selected = versions.dropFirst().first?.id }
         .confirmationDialog(s("reader.restoreConfirm"), isPresented: $confirmRestore, titleVisibility: .visible) {
             Button(s("reader.restore")) {
-                if let selected { _ = try? LessonContentRepository(model.database!).restore(selected) }
+                if let selected { _ = try? model.lessonContent?.restore(selected) }
                 dismiss()
             }
         } message: { Text(s("reader.restoreBody")) }

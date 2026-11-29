@@ -46,12 +46,17 @@ targets:
             CFBundleTypeRole: Viewer
             LSHandlerRank: Alternate
             LSItemContentTypes: [com.adobe.pdf, public.png, public.jpeg, public.heic, public.plain-text]
+        # Asked only when the student presses "Add" on one exam, assignment or plan item.
+        NSCalendarsWriteOnlyAccessUsageDescription: NEUROVA adds only the exams, deadlines and study sessions you choose to your calendar, one at a time, after you confirm each one.
+        NSCalendarsUsageDescription: NEUROVA adds only the exams, deadlines and study sessions you choose to your calendar, one at a time, after you confirm each one.
+        NSRemindersFullAccessUsageDescription: NEUROVA adds only the assignments you choose to Reminders, one at a time, after you confirm each one. It never reads or changes your other reminders.
+        NSRemindersUsageDescription: NEUROVA adds only the assignments you choose to Reminders, one at a time, after you confirm each one.
     settings:
       base:
         PRODUCT_NAME: NEUROVA
         PRODUCT_BUNDLE_IDENTIFIER: app.neurova.NEUROVA
-        MARKETING_VERSION: "0.7.0"
-        CURRENT_PROJECT_VERSION: "7"
+        MARKETING_VERSION: "0.8.0"
+        CURRENT_PROJECT_VERSION: "8"
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: NEUROVA
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.education

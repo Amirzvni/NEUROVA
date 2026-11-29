@@ -19,6 +19,7 @@ struct LessonReaderView: View {
     @State private var showTOC = true
     @State private var exporting = false
     @State private var showChat = false
+    @State private var related: [RelatedLesson] = []
 
     enum ReaderSheet: Identifiable {
         case source([SourceRef]), note(id: String?, anchor: String?, body: String), edit(LectureBlock), enrichment(EnrichmentBlock), versions
@@ -181,7 +182,11 @@ struct LessonReaderView: View {
                             Label(b.label, systemImage: "bookmark.fill").nFont(.callout).lineLimit(1)
                         }
                         .buttonStyle(.plain)
-                        .contextMenu { Button(s("common.delete"), role: .destructive) { try? LessonContentRepository(model.database!).removeBookmark(b.id) } }
+                        .contextMenu {
+                            Button(s("common.delete"), role: .destructive) {
+                                if let db = model.database { try? LessonContentRepository(db).removeBookmark(b.id) }
+                            }
+                        }
                     }
                 }
             }
@@ -195,8 +200,23 @@ struct LessonReaderView: View {
                     }
                 }
             }
+            if !related.isEmpty {
+                Section(s("reader.related")) {
+                    ForEach(related) { l in
+                        Button { model.openLesson(l.lessonId) } label: {
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(s("reader.lessonLine", s.number(l.number)) + " · " + s.isolate(l.title)).nFont(.callout).lineLimit(2)
+                                Text(s("reader.related.why", s.list(l.sharedTerms))).nFont(.caption).foregroundStyle(Palette.textSecondary).lineLimit(1)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
         }
         .listStyle(.sidebar)
+        .task(id: lessonId) { related = (try? model.search?.relatedLessons(lessonId)) ?? [] }
     }
 
     // MARK: Rendering
@@ -240,12 +260,12 @@ struct LessonReaderView: View {
             let section = await controller.visibleSection()
             let title = r.version?.lecture.sections.first { $0.id == section }?.title ?? r.lesson.title
             let firstBlock = r.version?.lecture.sections.first { $0.id == section }?.blocks.first?.id
-            try? LessonContentRepository(model.database!).addBookmark(lessonId: lessonId, blockId: firstBlock, label: title)
+            try? model.lessonContent?.addBookmark(lessonId: lessonId, blockId: firstBlock, label: title)
         }
     }
 
     private func publish() {
-        do { try LessonContentRepository(model.database!).publish(lessonId) } catch { model.alertMessage = s("error.saveFailed") }
+        do { try model.lessonContent?.publish(lessonId) } catch { model.alertMessage = s("error.saveFailed") }
     }
 
     private func recompose() {

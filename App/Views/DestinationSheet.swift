@@ -99,7 +99,7 @@ struct DestinationSheet: View {
     private func prefill() {
         let sug = row.item.suggestion
         subjectId = sug?.subjectId ?? subjects.first?.id ?? ""
-        title = sug?.title.isEmpty == false ? sug!.title : row.item.displayName
+        title = sug.flatMap { $0.title.isEmpty ? nil : $0.title } ?? row.item.displayName
         loadLessons(keepNumber: false)
         if let n = sug?.lessonNumber { number = n }
         if let cont = sug?.continuesLessonId, lessons.contains(where: { $0.id == cont }) {

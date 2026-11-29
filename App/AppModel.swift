@@ -56,6 +56,11 @@ final class AppModel {
     private var libraryLock: LibraryLock?
     /// Open study sheet (review session, quiz, card list, generator).
     var studyRoute: StudyRoute?
+    /// An item waiting for the student's "Add" before anything touches Calendar/Reminders.
+    var pendingExport: ExportDraft?
+    var searchText = ""
+    var indexTask: Task<Void, Never>?
+    var indexObserver: Task<Void, Never>?
 
     private(set) var claude = ClaudeStatus()
     private(set) var library = LibrarySnapshot()
@@ -107,6 +112,7 @@ final class AppModel {
             AppModel.current = self
             startPipeline()
             await startAgent()
+            startSearchIndexer(db)
             await runDailyBackup()
             await refreshClaude()
         } catch StoreError.integrityCheckFailed(let details) {

@@ -29,6 +29,7 @@ enum StudyRoute: Identifiable, Hashable {
 
 extension AppModel {
     var learning: LearningRepository? { database.map(LearningRepository.init) }
+    var lessonContent: LessonContentRepository? { database.map(LessonContentRepository.init) }
 
     /// The scheduler used for every review (FSRS-6 defaults, desired retention 90%).
     var fsrs: FSRS { FSRS() }

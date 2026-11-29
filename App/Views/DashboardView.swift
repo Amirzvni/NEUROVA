@@ -123,7 +123,7 @@ struct ModelTile: View {
                 Text(verbatim: model.selectedModel).nFont(.headline).foregroundStyle(Palette.textPrimary)
                     .lineLimit(1).minimumScaleFactor(0.7)
                     .environment(\.layoutDirection, .leftToRight)
-                Text(v == nil ? s("model.unchecked") : v!.available ? s("model.available") : s("model.unavailableShort"))
+                Text(v.map { $0.available ? s("model.available") : s("model.unavailableShort") } ?? s("model.unchecked"))
                     .nFont(.callout)
                     .foregroundStyle(v?.available == false ? Palette.coral : Palette.textSecondary)
             }

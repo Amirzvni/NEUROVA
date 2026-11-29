@@ -25,6 +25,8 @@ struct RootView: View {
                         case .dashboard: DashboardView()
                         case .inbox: InboxView()
                         case .cortana: CortanaView()
+                        case .search: SearchView()
+                        case .planner: PlannerView()
                         case .review(let id): ReviewView(importId: id).id(id)
                         case .campus(let id): CampusView(campusId: id).id(id)
                         case .examPrep(let id): ExamPrepView(prepId: id).id(id)
@@ -54,6 +56,14 @@ struct RootView: View {
                 Button(s("common.cancel"), role: .cancel) { model.pendingTrash = nil }
             } message: { pending in
                 Text(model.trashMessage(pending))
+            }
+            .sheet(item: $model.pendingExport) { draft in
+                ExportApprovalSheet(draft: draft).environment(model).environment(\.strings, s).environment(\.locale, s.locale)
+                    .environment(\.calendar, s.calendar)
+                    .environment(\.layoutDirection, s.language.isRightToLeft ? .rightToLeft : .leftToRight)
+            }
+            .background {
+                Button("") { model.route = .search }.keyboardShortcut("k", modifiers: .command).hidden()
             }
             .sheet(item: $model.studyRoute) { route in
                 Group {
@@ -99,6 +109,9 @@ struct Sidebar: View {
             .selectionDisabled()
 
             row(s("nav.dashboard"), icon: "sparkles", color: Palette.primary).tag(Route.dashboard)
+            row(s("nav.search"), icon: "magnifyingglass", color: Palette.primary).tag(Route.search)
+                .help(s("nav.search.help"))
+            row(s("nav.planner"), icon: "calendar.badge.clock", color: Palette.teal).tag(Route.planner)
             row(s("nav.inbox"), icon: "tray.and.arrow.down.fill", color: Palette.primary)
                 .badge(model.inboxAttentionCount)
                 .accessibilityElement(children: .ignore)
@@ -169,6 +182,12 @@ struct Sidebar: View {
 
     private func row(_ title: String, icon: String, color: Color) -> some View {
         Label { Text(title).nFont(.headline) } icon: { Image(systemName: icon).foregroundStyle(color) }
+    }
+}
+
+extension ExportDraft: @retroactive Identifiable {
+    public var id: String {
+        switch source { case .calendarItem(let i): "ci-\(i)"; case .planItem(let i): "pi-\(i)" }
     }
 }
 

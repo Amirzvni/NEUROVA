@@ -66,7 +66,13 @@ struct Strings: Sendable {
     }
 
     func date(_ date: Date, style: Date.FormatStyle.DateStyle = .abbreviated, time: Date.FormatStyle.TimeStyle = .shortened) -> String {
-        date.formatted(Date.FormatStyle(date: style, time: time, locale: locale, calendar: calendar, timeZone: .current))
+        if style == .complete {
+            // The system's "complete" Persian format mixes a Latin comma and an odd order («۱۴۰۵ آذر ۸, یکشنبه»);
+            // compose it: «یکشنبه، ۸ آذر ۱۴۰۵».
+            let weekday = calendar.weekdaySymbols[calendar.component(.weekday, from: date) - 1]
+            return weekday + (language == .persian ? "، " : ", ") + self.date(date, style: .long, time: time)
+        }
+        return date.formatted(Date.FormatStyle(date: style, time: time, locale: locale, calendar: calendar, timeZone: .current))
     }
 }
 

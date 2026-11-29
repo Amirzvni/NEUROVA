@@ -4,8 +4,12 @@
   NEUROVA is intentionally NOT App Sandboxed: it must launch the user's own `claude` binary,
   which needs ~/.claude for its login. Least privilege is enforced by ClaudeEngine
   (tools disabled, restricted mode, no MCP/settings, per-job directories) and Hardened Runtime.
-  No Hardened Runtime exceptions are granted.
+  The only Hardened Runtime resource entitlement is Calendars (which also covers Reminders), used solely
+  when the student approves adding one specific item. Events use write-only access.
 -->
 <plist version="1.0">
-<dict/>
+<dict>
+	<key>com.apple.security.personal-information.calendars</key>
+	<true/>
+</dict>
 </plist>
