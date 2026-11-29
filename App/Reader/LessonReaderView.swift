@@ -21,6 +21,9 @@ struct LessonReaderView: View {
     /// Open by default in every lesson (user request); closing it is remembered.
     @AppStorage("lesson.chatOpen") private var showChat = true
     @State private var related: [RelatedLesson] = []
+    /// The student's progress in this lesson's game. A reference box: the page updates itself on each event, so
+    /// recording one must not re-render (and reload) the page; the next natural render picks the box up.
+    @State private var game = GameBox()
 
     enum ReaderSheet: Identifiable {
         case source([SourceRef]), note(id: String?, anchor: String?, body: String), edit(LectureBlock), enrichment(EnrichmentBlock), versions
@@ -167,7 +170,9 @@ struct LessonReaderView: View {
     private func banner<A: View>(icon: String, text: String, color: Color, @ViewBuilder action: () -> A) -> some View {
         HStack(spacing: Metrics.m) {
             Image(systemName: icon).foregroundStyle(color)
-            Text(text).nFont(.callout).foregroundStyle(Palette.textPrimary).fixedSize(horizontal: false, vertical: true)
+            // No vertical fixedSize: measured at zero width it claimed ~1000 pt and pushed the window content under the toolbar.
+            Text(text).nFont(.callout).foregroundStyle(Palette.textPrimary).lineLimit(3)
+                .frame(maxWidth: .infinity, alignment: .leading)
             Spacer()
             action()
         }
@@ -242,14 +247,26 @@ struct LessonReaderView: View {
     // MARK: Rendering
 
     private func html(_ r: LessonReading, _ v: LessonVersion) -> String {
-        LessonHTML.render(
+        // One tiny indexed read, once per lesson; afterwards the box is kept current by the page's events.
+        if game.lessonId != lessonId { game.load(lessonId, from: model.learning) }
+        return LessonHTML.render(
             title: r.lesson.title,
             subtitle: s("reader.lessonLine", s.number(r.lesson.number)) + " · " + s.path(r.path) + " · "
                 + s("reader.versionLine", s.number(v.number), s("author.\(v.createdBy.rawValue)")),
             lecture: v.lecture, enrichment: v.enrichment,
             notes: r.notes.map { ReaderNote(id: $0.id, anchorBlockId: $0.anchorBlockId, body: $0.body) },
             highlighted: Set(r.highlights.map(\.blockId)), labels: labels, prefs: model.readerPreferences,
-            uiRightToLeft: s.language.isRightToLeft)
+            uiRightToLeft: s.language.isRightToLeft, game: game.value, gameLabels: gameLabels)
+    }
+
+    private var gameLabels: GameLabels {
+        GameLabels(level: s("game.level"), xp: s("game.xp"), checkpoint: s("game.checkpoint"), correct: s("game.correct"),
+                   wrong: s("game.wrong"), finishTitle: s("game.finishTitle"), finishBody: s("game.finishBody"),
+                   keyIdea: s("game.keyIdea"), examTip: s("game.examTip"), mistake: s("game.mistake"))
+    }
+
+    private func recordGame(_ event: LearningRepository.LessonGameEvent) {
+        do { try model.learning?.recordGame(event, lessonId: lessonId) } catch { /* progress only; never interrupt reading */ }
     }
 
     private var labels: ReaderLabels {
@@ -272,6 +289,11 @@ struct LessonReaderView: View {
         case .editNote(let id): if let n = r.notes.first(where: { $0.id == id }) { sheet = .note(id: n.id, anchor: n.anchorBlockId, body: n.body) }
         case .enrichment(let id): if let e = v.enrichment.blocks.first(where: { $0.id == id }) { sheet = .enrichment(e) }
         case .readToEnd: model.recordLessonRead(lessonId)
+        case .levelDone(let id): recordGame(.level(sectionId: id)); game.value.levelsDone.insert(id)
+        case .checkpoint(let id, let correct):
+            if game.value.answered[id] == nil { game.value.answered[id] = correct }
+            recordGame(.checkpoint(id: id, correct: correct))
+        case .finished: recordGame(.finished); game.value.finished = true
         }
     }
 
@@ -322,5 +344,17 @@ struct LessonReaderView: View {
         case .enrichment(let e): EnrichmentSheet(lessonId: lessonId, block: e)
         case .versions: VersionsSheet(lessonId: lessonId)
         }
+    }
+}
+
+/// Holds the lesson game state without being observed (see `LessonReaderView.game`).
+final class GameBox {
+    var lessonId: String?
+    var value = ReaderGame()
+
+    func load(_ lessonId: String, from learning: LearningRepository?) {
+        self.lessonId = lessonId
+        let r = (try? learning?.gameRecord(lessonId: lessonId)) ?? .init()
+        value = ReaderGame(answered: r.answered, levelsDone: r.levels, finished: r.finished)
     }
 }

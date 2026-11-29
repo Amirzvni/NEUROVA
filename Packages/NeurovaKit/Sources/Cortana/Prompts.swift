@@ -1,4 +1,5 @@
 import Foundation
+import NeurovaDomain
 
 /// System prompts and JSON schemas for CORTANA's document work.
 /// Prompts are model-independent; schemas are enforced by Claude Code (`--json-schema`) and re-validated here.
@@ -183,13 +184,35 @@ extension Prompts {
     undefined abbreviation, a one-line definition, a tiny example). Max 2 short sentences each, few in total, in the \
     notes' language, conversational and simple. Anchor each to the unit id it explains. Never repeat what the notes say.
     6. Persian text keeps Persian letters (ی ک) and ZWNJ (‌).
+
+    DESIGN (make the lesson look like a polished, game-like study note, not plain text):
+    7. Every section is a "level". Give it a "style": an illustration "art" from the list that best matches its topic, \
+    an "accent" colour (vary them between neighbouring sections), and a "goal": one short line in the notes' language \
+    saying what the student gets from this level.
+    8. "visuals" turn the notes into pictures, anchored after the unit they illustrate ("anchor" = unit id). Use them \
+    generously where the notes have structure: steps or cause→effect → "flow"; a loop → "cycle" (3–6 items); two or \
+    three things side by side → "compare" (2–3 "columns", one row per aspect with "values"); stages or dates → \
+    "timeline"; a concept with kinds/parts → "hierarchy" (first item = the concept, the rest = its parts); an important \
+    formula → "formulaParts" ("latex" = the formula, items = each symbol in "latex" with its meaning in "label"); the \
+    shape of a relationship or small numbers from the notes → "chart" (points [x,y]; for a qualitative curve use \
+    simple illustrative points and say so in the title). Callouts: "keyIdea" (the one thing to remember), "examTip", \
+    "mistake" (a common error), each with "text". Aim for 1–3 visuals per section. Visuals must be faithful to the \
+    notes: no new facts, numbers or claims. Labels are short (≤ 6 words), in the notes' language.
+    9. "checkpoints": one multiple-choice question per section (2–4 options, "answer" = 0-based index of the right \
+    option, a one-sentence "explanation"), answerable from the notes only, anchored to the section's last unit.
     """
 
+    private static func enumList(_ values: [String]) -> String { values.map { "\"\($0)\"" }.joined(separator: ",") }
+
     public static let composeSchema = """
-    {"type":"object","additionalProperties":false,"required":["sections","enrichment"],
+    {"type":"object","additionalProperties":false,"required":["sections","enrichment","visuals","checkpoints"],
      "properties":{
-      "sections":{"type":"array","maxItems":60,"items":{"type":"object","additionalProperties":false,"required":["title","blocks"],
+      "sections":{"type":"array","maxItems":60,"items":{"type":"object","additionalProperties":false,"required":["title","blocks","style"],
         "properties":{"title":{"anyOf":[{"type":"null"},{"type":"string","maxLength":120}]},
+          "style":{"type":"object","additionalProperties":false,"required":["art","accent","goal"],
+            "properties":{"art":{"type":"string","enum":[\(enumList(ArtKey.allCases.map(\.rawValue)))]},
+              "accent":{"type":"string","enum":[\(enumList(Accent.allCases.map(\.rawValue)))]},
+              "goal":{"type":"string","maxLength":160}}},
           "blocks":{"type":"array","maxItems":300,"items":{"type":"object","additionalProperties":false,
             "required":["type","lang","text","from"],
             "properties":{
@@ -202,6 +225,26 @@ extension Prompts {
         "required":["anchor","kind","text"],
         "properties":{"anchor":{"type":"string","maxLength":12},
           "kind":{"type":"string","enum":["explanation","example","clarification"]},
-          "text":{"type":"string","maxLength":600},"latex":{"type":"string","maxLength":600}}}}}}
+          "text":{"type":"string","maxLength":600},"latex":{"type":"string","maxLength":600}}}},
+      "visuals":{"type":"array","maxItems":20,"items":{"type":"object","additionalProperties":false,"required":["anchor","kind"],
+        "properties":{"anchor":{"type":"string","maxLength":12},
+          "kind":{"type":"string","enum":[\(enumList(VisualKind.allCases.map(\.rawValue)))]},
+          "title":{"type":"string","maxLength":80},"text":{"type":"string","maxLength":400},"latex":{"type":"string","maxLength":600},
+          "columns":{"type":"array","maxItems":3,"items":{"type":"string","maxLength":40}},
+          "items":{"type":"array","maxItems":8,"items":{"type":"object","additionalProperties":false,"required":["label"],
+            "properties":{"label":{"type":"string","maxLength":80},"detail":{"type":"string","maxLength":160},
+              "latex":{"type":"string","maxLength":200},
+              "values":{"type":"array","maxItems":3,"items":{"type":"string","maxLength":80}}}}},
+          "chart":{"type":"object","additionalProperties":false,"required":["style","series"],
+            "properties":{"style":{"type":"string","enum":["line","bar"]},"xLabel":{"type":"string","maxLength":40},
+              "yLabel":{"type":"string","maxLength":40},
+              "series":{"type":"array","maxItems":4,"items":{"type":"object","additionalProperties":false,"required":["name","points"],
+                "properties":{"name":{"type":"string","maxLength":40},
+                  "points":{"type":"array","maxItems":24,"items":{"type":"array","minItems":2,"maxItems":2,"items":{"type":"number"}}}}}}}}}}},
+      "checkpoints":{"type":"array","maxItems":10,"items":{"type":"object","additionalProperties":false,
+        "required":["anchor","question","options","answer","explanation"],
+        "properties":{"anchor":{"type":"string","maxLength":12},"question":{"type":"string","maxLength":300},
+          "options":{"type":"array","minItems":2,"maxItems":4,"items":{"type":"string","maxLength":160}},
+          "answer":{"type":"integer","minimum":0,"maximum":3},"explanation":{"type":"string","maxLength":300}}}}}}
     """
 }

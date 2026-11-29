@@ -57,7 +57,9 @@ public struct EnrichmentBlock: Codable, Hashable, Sendable, Identifiable {
 
 public struct EnrichmentLayer: Codable, Hashable, Sendable {
     public var blocks: [EnrichmentBlock]
-    public init(blocks: [EnrichmentBlock] = []) { self.blocks = blocks }
+    /// CORTANA's design (levels, visuals, checkpoints). Absent in versions made before it existed.
+    public var design: DesignLayer?
+    public init(blocks: [EnrichmentBlock] = [], design: DesignLayer? = nil) { self.blocks = blocks; self.design = design }
     public var wordCount: Int { blocks.reduce(0) { $0 + ContentRules.words($1.text) } }
 }
 
@@ -179,7 +181,9 @@ public struct ComposedEnrichment: Sendable, Hashable {
 /// Turns a proposed composition into lesson layers while enforcing the content rules.
 public enum CompositionValidator {
     public static func build(units: [ComposeUnit], sections proposed: [ComposedSection],
-                             enrichment proposedEnrichment: [ComposedEnrichment]) -> (LectureLayer, EnrichmentLayer, CompositionReport) {
+                             enrichment proposedEnrichment: [ComposedEnrichment],
+                             styles: [SectionStyle?] = [], visuals: [ProposedVisual] = [],
+                             checkpoints: [ProposedCheckpoint] = []) -> (LectureLayer, EnrichmentLayer, CompositionReport) {
         var report = CompositionReport()
         let byId = Dictionary(uniqueKeysWithValues: units.map { ($0.id, $0) })
         let order = Dictionary(uniqueKeysWithValues: units.enumerated().map { ($1.id, $0) })
@@ -187,6 +191,7 @@ public enum CompositionValidator {
         var sections: [LessonSection] = []
         var unitToBlock: [String: String] = [:]
         var pendingEnrichment: [EnrichmentBlock] = []
+        var design = DesignLayer()
 
         for (si, s) in proposed.enumerated() {
             var blocks: [LectureBlock] = []
@@ -217,7 +222,12 @@ public enum CompositionValidator {
             }
             let title = s.title?.trimmingCharacters(in: .whitespacesAndNewlines)
             if !blocks.isEmpty || title?.isEmpty == false {
-                sections.append(LessonSection(id: "sec-\(si)-\(UUID().uuidString.prefix(6))", title: title?.isEmpty == true ? nil : title, blocks: blocks))
+                let sectionId = "sec-\(si)-\(UUID().uuidString.prefix(6))"
+                sections.append(LessonSection(id: sectionId, title: title?.isEmpty == true ? nil : title, blocks: blocks))
+                if si < styles.count, var style = styles[si] {
+                    style.goal = style.goal.map { String($0.trimmingCharacters(in: .whitespacesAndNewlines).prefix(160)) }.flatMap { $0.isEmpty ? nil : $0 }
+                    design.sections[sectionId] = style
+                }
             }
         }
 
@@ -254,6 +264,18 @@ public enum CompositionValidator {
             enrichment.blocks.removeLast()
             report.trimmedEnrichment += 1
         }
+        // Visuals and checkpoints: anchored to a real block, well-formed, bounded. Ids are ours, never the model's.
+        for (i, p) in visuals.enumerated() where design.visuals.count < DesignValidator.maxVisuals {
+            guard let anchor = unitToBlock[p.anchorUnit], var v = DesignValidator.clean(p.visual) else { report.droppedUnanchored += 1; continue }
+            v.id = "vi-\(i)-\(UUID().uuidString.prefix(6))"; v.anchorBlockId = anchor
+            design.visuals.append(v)
+        }
+        for (i, p) in checkpoints.enumerated() where design.checkpoints.count < DesignValidator.maxCheckpoints {
+            guard let anchor = unitToBlock[p.anchorUnit], var c = DesignValidator.clean(p.checkpoint) else { report.droppedUnanchored += 1; continue }
+            c.id = "cp-\(i)-\(UUID().uuidString.prefix(6))"; c.anchorBlockId = anchor
+            design.checkpoints.append(c)
+        }
+        if !design.isEmpty { enrichment.design = design }
         return (lecture, enrichment, report)
     }
 }

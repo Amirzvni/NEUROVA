@@ -35,7 +35,7 @@ extension AppModel {
         })
         pipeline = p
         // Imports left waiting for the old verification questions go back to CORTANA to settle (D55).
-        Task { _ = try? await p.settleLegacyReviews() }
+        Task { _ = try? await p.settleLegacyReviews(); _ = try? await p.designLegacyLessons() }
         inboxTask = Task { [weak self] in
             do {
                 for try await rows in ImportRepository(database).observeInbox() { self?.inbox = rows }

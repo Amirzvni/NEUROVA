@@ -137,3 +137,56 @@ let composeJSON = #"""
         #expect(Set(v.lecture.blocks.flatMap(\.sources).map(\.importId)).count == 2)
     }
 }
+
+@Suite(.timeLimit(.minutes(1))) struct LessonDesignTests {
+    static let designedCompose = #"""
+    {"sections":[{"title":"تولید ناخالص داخلی","style":{"art":"chartUp","accent":"blue","goal":"اجزای GDP را بشناسی."},"blocks":[
+      {"type":"heading","lang":"fa","text":"تولید ناخالص داخلی","from":["u1"]},
+      {"type":"formula","lang":"math","text":"GDP = C + I + G + (X − M)","latex":"GDP = C + I + G + (X - M)","from":["u2"]}]}],
+     "enrichment":[],
+     "visuals":[
+      {"anchor":"u2","kind":"formulaParts","title":"اجزا","latex":"GDP = C + I + G + (X - M)",
+       "items":[{"label":"مصرف","latex":"C"},{"label":"سرمایه‌گذاری","latex":"I"}]},
+      {"anchor":"u2","kind":"cycle","items":[{"label":"a"},{"label":"b"}]},
+      {"anchor":"nope","kind":"keyIdea","text":"x"},
+      {"anchor":"u1","kind":"keyIdea","text":"GDP همه‌ی تولید نهایی است."}],
+     "checkpoints":[
+      {"anchor":"u2","question":"X − M چیست؟","options":["خالص صادرات","مصرف"],"answer":0,"explanation":"صادرات منهای واردات."},
+      {"anchor":"u2","question":"bad","options":["a","b"],"answer":5,"explanation":""}]}
+    """#
+
+    @Test func composeStoresAValidatedDesign() async throws {
+        let env = try Env()
+        env.ai.configure { $0.transcribeJSON = twoBlocks; $0.composeJSON = Self.designedCompose }
+        let item = try env.imports.enqueue(fileAt: try env.makePNG())
+        try env.imports.setDestination(item.id, env.newLesson())
+        await env.pipeline().runUntilIdle()
+        let lessonId = try #require(try env.imports.item(item.id)?.lessonId)
+        let v = try #require(try LessonContentRepository(env.db).current(lessonId))
+        #expect(v.createdBy == .cortana)
+        let design = try #require(v.enrichment.design)
+        #expect(design.sections.values.first?.art == .chartUp)
+        #expect(design.visuals.map(\.kind) == [.formulaParts, .keyIdea])      // 2-item cycle and unknown anchor dropped
+        #expect(design.checkpoints.count == 1 && design.checkpoints[0].answer == 0)
+        let blockIds = Set(v.lecture.blocks.map(\.id))
+        #expect(design.visuals.allSatisfy { blockIds.contains($0.anchorBlockId) })
+        // The design never touches the student's words.
+        #expect(v.lecture.blocks.map(\.text) == ["تولید ناخالص داخلی", "GDP = C + I + G + (X − M)"])
+    }
+
+    @Test func lessonsWithoutADesignGetOneOnce() async throws {
+        let env = try Env()
+        env.ai.configure { $0.transcribeJSON = twoBlocks }                      // compose returns no design
+        let item = try env.imports.enqueue(fileAt: try env.makePNG())
+        try env.imports.setDestination(item.id, env.newLesson())
+        let p = env.pipeline()
+        await p.runUntilIdle()
+        #expect(try await p.designLegacyLessons() == 1)
+        #expect(try await p.designLegacyLessons() == 0)                         // queued already
+        env.ai.configure { $0.composeJSON = Self.designedCompose.replacingOccurrences(of: "\"u1\"", with: "\"u1\"") }
+        await p.runUntilIdle()
+        let lessonId = try #require(try env.imports.item(item.id)?.lessonId)
+        #expect(try LessonContentRepository(env.db).current(lessonId)?.enrichment.design != nil)
+        #expect(try await p.designLegacyLessons() == 0)                         // designed now
+    }
+}

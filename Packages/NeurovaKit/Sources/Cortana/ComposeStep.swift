@@ -56,7 +56,8 @@ extension ImportPipeline {
                                              content: content, schema: Prompts.composeSchema, timeout: 900) else { return }
             guard let proposal = try decodeOrRetry(task, "compose", nil, { try OutputDecoder.composition(out.json) }) else { return }
             let (lecture, enrichment, report) = CompositionValidator.build(units: units, sections: proposal.sections,
-                                                                           enrichment: proposal.enrichment)
+                                                                           enrichment: proposal.enrichment, styles: proposal.styles,
+                                                                           visuals: proposal.visuals, checkpoints: proposal.checkpoints)
             let now = clock()
             try dbWrite { db in
                 // Only replace if the lesson still exists and nobody edited it meanwhile.
@@ -85,6 +86,38 @@ extension ImportPipeline {
                 SELECT DISTINCT p.overview_path FROM source_segment s JOIN source_page p ON p.id = s.page_id
                 WHERE s.id IN (\(placeholders)) AND p.overview_path IS NOT NULL ORDER BY p.page_index
                 """, arguments: StatementArguments(segmentIds))
+        }
+    }
+
+    /// Lessons whose current version predates CORTANA's design layer get designed in the background (a new version;
+    /// nothing is overwritten). Versions the student wrote are left alone. Returns how many were queued.
+    @discardableResult
+    public func designLegacyLessons() throws -> Int {
+        try dbWrite { db in
+            let rows = try Row.fetchAll(db, sql: """
+                SELECT l.id AS lesson_id, v.id AS version_id, v.enrichment_json FROM lesson l
+                JOIN lesson_version v ON v.id = l.current_version_id
+                WHERE l.trashed_at IS NULL AND v.created_by IN ('import', 'cortana')
+                """)
+            var queued = 0
+            for row in rows {
+                let json: String? = row["enrichment_json"]
+                let layer = json.flatMap { try? JSONDecoder().decode(EnrichmentLayer.self, from: Data($0.utf8)) }
+                guard layer?.design == nil else { continue }
+                let lessonId: String = row["lesson_id"], versionId: String = row["version_id"]
+                // Already being organized (e.g. a fresh import): that compose designs it.
+                let busy = try Bool.fetchOne(db, sql: """
+                    SELECT 1 FROM agent_task WHERE kind = 'compose' AND status NOT IN ('completed', 'cancelled') AND payload_json LIKE ?
+                    """, arguments: ["%\(lessonId)%"]) == true
+                if busy { continue }
+                // The idempotency key makes this a no-op on later launches (and next to an import's own compose task).
+                let before = try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM agent_task") ?? 0
+                try TaskRepository.insert(db, kind: "compose", title: "design",
+                                          payloadJSON: #"{"lessonId":"\#(lessonId)","fromVersion":"\#(versionId)"}"#,
+                                          idempotencyKey: "design:\(versionId)", now: self.clock())
+                if try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM agent_task") ?? 0 > before { queued += 1 }
+            }
+            return queued
         }
     }
 

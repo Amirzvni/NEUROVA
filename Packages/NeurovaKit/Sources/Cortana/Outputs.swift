@@ -253,14 +253,32 @@ public struct NewFlagSpec: Sendable, Equatable {
 
 struct ComposeOutput: Decodable {
     struct Block: Decodable { var type: String; var lang: String; var text: String; var latex: String?; var from: [String] }
-    struct Section: Decodable { var title: String?; var blocks: [Block] }
+    struct Style: Decodable { var art: String; var accent: String; var goal: String? }
+    struct Section: Decodable { var title: String?; var blocks: [Block]; var style: Style? }
     struct Enrichment: Decodable { var anchor: String; var kind: String; var text: String; var latex: String? }
+    struct Item: Decodable { var label: String; var detail: String?; var latex: String?; var values: [String]? }
+    struct Visual: Decodable {
+        var anchor: String; var kind: String; var title: String?; var text: String?; var latex: String?
+        var columns: [String]?; var items: [Item]?; var chart: ChartSpec?
+    }
+    struct Check: Decodable { var anchor: String; var question: String; var options: [String]; var answer: Int; var explanation: String }
     var sections: [Section]
     var enrichment: [Enrichment]
+    var visuals: [Visual]?
+    var checkpoints: [Check]?
+}
+
+/// Everything CORTANA proposed for one lesson.
+public struct CompositionProposal: Sendable {
+    public var sections: [ComposedSection]
+    public var enrichment: [ComposedEnrichment]
+    public var styles: [SectionStyle?]
+    public var visuals: [ProposedVisual]
+    public var checkpoints: [ProposedCheckpoint]
 }
 
 extension OutputDecoder {
-    public static func composition(_ json: Data) throws -> (sections: [ComposedSection], enrichment: [ComposedEnrichment]) {
+    public static func composition(_ json: Data) throws -> CompositionProposal {
         let raw: ComposeOutput
         do { raw = try JSONDecoder().decode(ComposeOutput.self, from: json) }
         catch { throw OutputError.malformed("composition: \(error.localizedDescription)") }
@@ -279,6 +297,21 @@ extension OutputDecoder {
                                text: String($0.text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(600)),
                                latex: $0.latex?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty)
         }
-        return (sections, enrichment)
+        // Unknown art/accent/kind values are dropped (the reader only draws what it knows).
+        let styles: [SectionStyle?] = raw.sections.map { s in
+            guard let st = s.style, let art = ArtKey(rawValue: st.art) else { return nil }
+            return SectionStyle(art: art, accent: Accent(rawValue: st.accent) ?? .blue, goal: st.goal)
+        }
+        let visuals: [ProposedVisual] = (raw.visuals ?? []).compactMap { v in
+            guard let kind = VisualKind(rawValue: v.kind) else { return nil }
+            let items = (v.items ?? []).map { VisualItem(label: $0.label, detail: $0.detail, latex: $0.latex, values: $0.values) }
+            return ProposedVisual(anchorUnit: v.anchor, visual: Visual(id: "", anchorBlockId: "", kind: kind, title: v.title, text: v.text,
+                                                                       latex: v.latex, columns: v.columns, items: items, chart: v.chart))
+        }
+        let checkpoints: [ProposedCheckpoint] = (raw.checkpoints ?? []).map {
+            ProposedCheckpoint(anchorUnit: $0.anchor, checkpoint: Checkpoint(id: "", anchorBlockId: "", question: $0.question,
+                                                                             options: $0.options, answer: $0.answer, explanation: $0.explanation))
+        }
+        return CompositionProposal(sections: sections, enrichment: enrichment, styles: styles, visuals: visuals, checkpoints: checkpoints)
     }
 }

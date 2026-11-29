@@ -34,20 +34,44 @@ public struct ReaderNote: Sendable, Equatable {
 public enum LessonHTML {
     public static func render(title: String, subtitle: String, lecture: LectureLayer, enrichment: EnrichmentLayer,
                               notes: [ReaderNote], highlighted: Set<String>, labels: ReaderLabels,
-                              prefs: ReaderPreferences, uiRightToLeft: Bool, forPrint: Bool = false) -> String {
+                              prefs: ReaderPreferences, uiRightToLeft: Bool, forPrint: Bool = false,
+                              game: ReaderGame = ReaderGame(), gameLabels: GameLabels = GameLabels()) -> String {
         let enrichmentByAnchor = Dictionary(grouping: prefs.showEnrichment ? enrichment.blocks : [], by: \.anchorBlockId)
         let notesByAnchor = Dictionary(grouping: notes, by: { $0.anchorBlockId ?? "" })
-        var body = ""
+        // CORTANA's design: section heroes are always drawn; her visuals and checkpoints follow the "show CORTANA" switch.
+        let design = enrichment.design
+        let visualsByAnchor = Dictionary(grouping: prefs.showEnrichment ? design?.visuals ?? [] : [], by: \.anchorBlockId)
+        let checksByAnchor = Dictionary(grouping: prefs.showEnrichment && !forPrint ? design?.checkpoints ?? [] : [], by: \.anchorBlockId)
+        let gamified = design != nil && !forPrint
+        var body = design != nil ? ClayArt.defs : ""
+        if gamified { body += DesignHTML.hud(levels: lecture.sections.count, game: game, labels: gameLabels) }
         body += "<header><h1 dir=\"auto\">\(inline(title))</h1><p class=\"sub\" dir=\"auto\">\(escape(subtitle))</p></header>\n"
         for (_, note) in (notesByAnchor[""] ?? []).enumerated() { body += noteHTML(note, labels) }
-        for section in lecture.sections {
-            body += "<section id=\"\(attr(section.id))\">\n"
-            if let t = section.title { body += "<h2 dir=\"auto\">\(inline(t))</h2>\n" }
+        for (index, section) in lecture.sections.enumerated() {
+            let style = design?.sections[section.id]
+            if design != nil {
+                body += "<section id=\"\(attr(section.id))\" class=\"level acc-\((style?.accent ?? Accent.allCases[index % Accent.allCases.count]).rawValue)\" data-level=\"\(attr(section.id))\">\n"
+                body += DesignHTML.levelHero(index: index + 1, title: section.title, style: style,
+                                             done: game.levelsDone.contains(section.id), labels: labels, game: gameLabels)
+            } else {
+                body += "<section id=\"\(attr(section.id))\">\n"
+                if let t = section.title { body += "<h2 dir=\"auto\">\(inline(t))</h2>\n" }
+            }
             var listOpen = false
+            var afterList = ""      // visuals anchored inside a list are drawn right after the list
             for block in section.blocks {
                 let isList = block.type == .listItem
                 if isList && !listOpen { body += "<ul>\n"; listOpen = true }
-                if !isList && listOpen { body += "</ul>\n"; listOpen = false }
+                if !isList && listOpen { body += "</ul>\n" + afterList; listOpen = false; afterList = "" }
+                defer {
+                    let shownTex = (block.latex ?? (block.type == .formula ? block.text : "")).filter { !$0.isWhitespace }
+                    let extra = (visualsByAnchor[block.id] ?? []).map {
+                        DesignHTML.visual($0, labels: labels, game: gameLabels,
+                                          formulaShown: !shownTex.isEmpty && $0.latex?.filter { !$0.isWhitespace } == shownTex)
+                    }.joined()
+                        + (checksByAnchor[block.id] ?? []).map { DesignHTML.checkpoint($0, answered: game.answered[$0.id], game: gameLabels) }.joined()
+                    if isList { afterList += extra } else { body += extra }
+                }
                 if block.type == .heading, let title = section.title,
                    PersianText.searchKey(title) == PersianText.searchKey(block.text) {
                     body += "<span id=\"b-\(attr(block.id))\"></span>\n"   // already shown as the section title; keep the anchor
@@ -58,8 +82,11 @@ public enum LessonHTML {
                 for n in notesByAnchor[block.id] ?? [] { body += noteHTML(n, labels, inList: isList) }
             }
             if listOpen { body += "</ul>\n" }
+            body += afterList
+            if gamified { body += "<span class=\"lv-end\" data-level=\"\(attr(section.id))\"></span>" }
             body += "</section>\n"
         }
+        if gamified { body += DesignHTML.finish(game: game, labels: gameLabels) }
         // Notes whose block isn't in this version (e.g. after a restore or re-organization) must never disappear.
         let present = Set(lecture.blocks.map(\.id))
         let orphans = notes.filter { $0.anchorBlockId.map { !present.contains($0) } ?? false }
@@ -268,9 +295,127 @@ public enum LessonHTML {
         .tools button{border:none;background:var(--ai);color:var(--accent);border-radius:6px;width:1.7rem;height:1.7rem;
           cursor:pointer;font-size:.8rem;padding:0}
         mark.find{background:#FFC23D;color:#14213D;border-radius:3px}
+        \(designCSS)
         \(forPrint ? "@page{margin:18mm 16mm}.tools{display:none!important}.block{margin:0;padding:0}h2{break-after:avoid}.md,.layer-enrichment,.layer-note,table{break-inside:avoid}" : "")
         """
     }
+
+    /// The game-like design: clay cards, levels, diagrams, checkpoints. Colours come from the NEUROVA palette.
+    static let designCSS = """
+    .acc-blue{--acc:#2F7BFF;--acc-lip:#1D56C9;--acc-soft:rgba(47,123,255,.12)}
+    .acc-teal{--acc:#19C3B1;--acc-lip:#0E8F82;--acc-soft:rgba(25,195,177,.13)}
+    .acc-coral{--acc:#FF6B6B;--acc-lip:#D94848;--acc-soft:rgba(255,107,107,.12)}
+    .acc-sun{--acc:#E9A91A;--acc-lip:#B8800A;--acc-soft:rgba(255,194,61,.16)}
+    .acc-violet{--acc:#8B5CF6;--acc-lip:#6A3FD1;--acc-soft:rgba(139,92,246,.12)}
+    .acc-mint{--acc:#22B35A;--acc-lip:#17863F;--acc-soft:rgba(74,222,128,.14)}
+    .hud{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:.9rem;padding:.55rem 1rem;margin:0 -1rem 1.2rem;
+      background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+      border-bottom:1px solid var(--rule);font-size:.82em;font-weight:600}
+    .hud .xp{display:inline-flex;align-items:center;gap:.3rem;color:#B8800A}
+    .hud .xp b{font-size:1.15em}
+    .hud .bar{flex:1;height:.6rem;border-radius:1rem;background:var(--rule);overflow:hidden}
+    .hud .bar i{display:block;height:100%;border-radius:1rem;background:linear-gradient(90deg,#19C3B1,#2F7BFF);transition:width .6s cubic-bezier(.2,.8,.2,1.2)}
+    .hud .pop{animation:pop .5s}
+    @keyframes pop{40%{transform:scale(1.35)}}
+    section.level{margin:2.6rem 0 1rem}
+    .hero{display:flex;gap:1.1rem;align-items:center;padding:1.1rem 1.2rem;margin:0 0 1.1rem;border-radius:22px;
+      background:linear-gradient(135deg,var(--acc-soft),transparent 75%),var(--bg);border:1.5px solid var(--acc-soft);
+      box-shadow:0 6px 0 var(--acc-soft),0 14px 28px rgba(20,33,61,.08);position:relative}
+    .hero h2{margin:.25rem 0 .2rem;font-size:1.45em}
+    .hero .goal{margin:0;color:var(--muted);font-size:.9em}
+    .hero .goal .badge{color:var(--acc)}
+    .chip{display:inline-block;font-size:.7em;font-weight:700;letter-spacing:.04em;color:#fff;background:var(--acc,#2F7BFF);
+      border-radius:999px;padding:.12em .75em;box-shadow:0 3px 0 var(--acc-lip,#1D56C9)}
+    .hero .check{position:absolute;inset-inline-end:1rem;top:1rem;width:1.9rem;height:1.9rem;border-radius:50%;display:grid;place-items:center;
+      background:var(--rule);color:transparent;font-weight:800;transition:all .4s}
+    .hero.done .check{background:#22B35A;color:#fff;box-shadow:0 3px 0 #17863F;transform:scale(1.05)}
+    .art{flex:none;line-height:0}
+    .tilt{transition:transform .25s ease;transform-style:preserve-3d;animation:float 5s ease-in-out infinite}
+    .tilt:hover{transform:perspective(500px) rotateX(10deg) rotateY(-14deg) scale(1.06)}
+    @keyframes float{50%{translate:0 -5px}}
+    @media (prefers-reduced-motion: reduce){.tilt{animation:none}.hud .bar i{transition:none}}
+    figure.viz{position:relative;margin:1.2rem 0;padding:1rem 1.1rem 1.1rem;border-radius:20px;background:var(--acc-soft,var(--ai));
+      border:1.5px solid color-mix(in srgb,var(--acc,#2F7BFF) 25%,transparent);box-shadow:0 5px 0 color-mix(in srgb,var(--acc,#2F7BFF) 16%,transparent)}
+    figure.viz figcaption{font-weight:700;margin:0 0 .7rem;font-size:.95em;color:var(--acc-lip,var(--fg));padding-inline-end:5.5rem}
+    .corner-badge{position:absolute;top:.6rem;inset-inline-end:.8rem;font-size:.62em;color:var(--acc,#2F7BFF);opacity:.8}
+    .viz b{font-weight:700}
+    .det{display:block;font-size:.82em;color:var(--muted);margin-top:.15rem}
+    .flow{list-style:none;display:flex;flex-wrap:wrap;gap:.5rem 1.6rem;padding:0;margin:0;align-items:stretch}
+    .flow li{position:relative;flex:1 1 9rem;background:var(--bg);border-radius:14px;padding:.6rem .8rem;font-size:.9em;
+      box-shadow:0 4px 0 color-mix(in srgb,var(--acc,#2F7BFF) 30%,transparent)}
+    .flow li:not(:last-child)::after{content:"→";position:absolute;inset-inline-end:-1.3rem;top:50%;translate:0 -50%;color:var(--acc);font-weight:800}
+    .flow li:not(:last-child):dir(rtl)::after{content:"←"}
+    .timeline{list-style:none;margin:0;padding:0;position:relative}
+    .timeline::before{content:"";position:absolute;inset-inline-start:.55rem;top:.4rem;bottom:.4rem;width:3px;border-radius:2px;background:var(--acc)}
+    .timeline li{position:relative;padding-inline-start:2rem;margin:.55rem 0;font-size:.92em}
+    .timeline .dot{position:absolute;inset-inline-start:.1rem;top:.35rem;width:1.05rem;height:1.05rem;border-radius:50%;background:var(--bg);
+      border:3px solid var(--acc);box-shadow:0 2px 0 var(--acc-lip)}
+    .cycle{position:relative;width:min(100%,24rem);aspect-ratio:1;margin:0 auto}
+    .cycle .ring{position:absolute;inset:12%;width:76%;height:76%}
+    .cycle .ring circle{fill:none;stroke:var(--acc);stroke-width:3;stroke-dasharray:6 6;opacity:.7}
+    .cycle .ring path{fill:var(--acc)}
+    .cycle .node{position:absolute;left:50%;top:50%;width:8.5rem;max-width:36%;text-align:center;font-size:.82em;background:var(--bg);
+      border-radius:14px;padding:.45rem .5rem;box-shadow:0 4px 0 color-mix(in srgb,var(--acc) 35%,transparent);
+      transform:translate(-50%,-50%) rotate(var(--a)) translateY(-9.4rem) rotate(calc(-1 * var(--a)))}
+    .tree{display:flex;flex-direction:column;align-items:center;gap:1.2rem}
+    .tree .root{background:var(--acc);color:#fff;border-radius:16px;padding:.55rem 1.2rem;box-shadow:0 5px 0 var(--acc-lip);position:relative}
+    .tree .root .det{color:rgba(255,255,255,.85)}
+    .tree .root::after{content:"";position:absolute;left:50%;bottom:-1.2rem;width:3px;height:1.2rem;background:var(--acc);translate:-50% 0}
+    .tree .kids{display:flex;flex-wrap:wrap;justify-content:center;gap:.6rem;border-top:3px solid var(--acc);padding-top:.8rem;width:100%}
+    .tree .kid{flex:1 1 8rem;max-width:14rem;background:var(--bg);border-radius:14px;padding:.5rem .7rem;font-size:.88em;text-align:center;
+      box-shadow:0 4px 0 color-mix(in srgb,var(--acc) 30%,transparent)}
+    .compare{display:grid;grid-template-columns:minmax(6rem,.8fr) repeat(var(--cols),1fr);gap:.4rem;font-size:.88em}
+    .compare .cell{background:var(--bg);border-radius:12px;padding:.45rem .6rem}
+    .compare .corner{background:transparent}
+    .compare .head{color:#fff;font-weight:700;text-align:center;box-shadow:0 4px 0 rgba(0,0,0,.15)}
+    .compare .h0{background:#2F7BFF}.compare .h1{background:#FF6B6B}.compare .h2{background:#19C3B1}
+    .compare .rowh{font-weight:700;background:transparent;color:var(--acc-lip)}
+    .md.big{font-size:1.3em}
+    .parts{display:flex;flex-wrap:wrap;gap:.45rem;justify-content:center}
+    .part{display:inline-flex;align-items:center;gap:.45rem;background:var(--bg);border-radius:999px;padding:.25rem .8rem;font-size:.85em;
+      box-shadow:0 3px 0 color-mix(in srgb,var(--acc) 30%,transparent)}
+    .part .sym{color:var(--acc-lip);font-weight:700}
+    svg.chart{width:100%;max-width:30rem;display:block;margin:0 auto;direction:ltr}
+    svg.chart .axis{fill:none;stroke:var(--muted);stroke-width:2}
+    svg.chart .lbl{fill:var(--muted);font-size:11px;font-family:Vazirmatn,sans-serif}
+    .legend{display:flex;gap:1rem;justify-content:center;font-size:.8em;color:var(--muted);margin-top:.4rem}
+    .legend i{display:inline-block;width:.8rem;height:.8rem;border-radius:3px;margin-inline-end:.3rem;vertical-align:-.1rem}
+    .callout{display:flex;gap:.8rem;align-items:center;margin:1.1rem 0;padding:.8rem 1rem;border-radius:18px;font-size:.93em}
+    .callout p{margin:.15rem 0 0}
+    .callout .ctitle{font-size:.85em;letter-spacing:.02em}
+    .c-keyIdea{background:rgba(255,194,61,.18);box-shadow:0 5px 0 rgba(224,159,18,.25)}
+    .c-keyIdea .ctitle{color:#B8800A}
+    .c-examTip{background:rgba(255,107,107,.12);box-shadow:0 5px 0 rgba(217,72,72,.2)}
+    .c-examTip .ctitle{color:#D94848}
+    .c-mistake{background:rgba(139,92,246,.12);box-shadow:0 5px 0 rgba(106,63,209,.2)}
+    .c-mistake .ctitle{color:#6A3FD1}
+    .checkpoint{margin:1.4rem 0;padding:1rem 1.1rem;border-radius:20px;background:var(--bg);border:2px dashed var(--acc,#2F7BFF)}
+    .cp-head{display:flex;align-items:center;gap:.6rem;font-size:.85em}
+    .cp-xp{margin-inline-start:auto;font-weight:700;color:#B8800A}
+    .checkpoint .q{font-weight:600;margin:.6rem 0}
+    .opts{display:grid;gap:.45rem}
+    .opt{font:inherit;font-size:.92em;text-align:start;cursor:pointer;border:none;border-radius:14px;padding:.6rem .9rem;color:var(--fg);
+      background:var(--acc-soft,var(--ai));box-shadow:0 4px 0 color-mix(in srgb,var(--acc,#2F7BFF) 30%,transparent);transition:transform .1s}
+    .opt:hover:not([disabled]){transform:translateY(-2px)}
+    .opt:active:not([disabled]){transform:translateY(3px);box-shadow:none}
+    .opt[disabled]{cursor:default;opacity:.65}
+    .opt.correct{background:#22B35A;color:#fff;opacity:1;box-shadow:0 4px 0 #17863F}
+    .opt.picked-wrong{background:#FF6B6B;color:#fff;opacity:1;box-shadow:0 4px 0 #D94848;animation:shake .4s}
+    @keyframes shake{25%{translate:-5px}75%{translate:5px}}
+    .verdict,.why{display:none;margin:.6rem 0 0}
+    .verdict{font-weight:800}
+    .verdict.ok{color:#22B35A}.verdict.no{color:#D94848}
+    .answered .why{display:block;color:var(--muted);font-size:.9em}
+    .answered.right .verdict.ok,.answered.wrong .verdict.no{display:block}
+    .finish{text-align:center;margin:3rem 0 1rem;padding:1.6rem;border-radius:26px;position:relative;overflow:hidden;
+      background:linear-gradient(160deg,rgba(255,194,61,.2),rgba(139,92,246,.12));filter:grayscale(.9);opacity:.55;transition:all .8s}
+    .finish.unlocked{filter:none;opacity:1}
+    .finish h2{margin:.4rem 0 .2rem}
+    .confetti i{position:absolute;top:-10%;left:calc(var(--i) * 5.5%);width:.5rem;height:.9rem;border-radius:2px;opacity:0;
+      background:hsl(calc(var(--i) * 40),90%,60%)}
+    .finish.celebrate .confetti i{animation:fall 1.8s ease-in calc(var(--i) * 40ms) forwards}
+    @keyframes fall{0%{opacity:1;transform:translateY(0) rotate(0)}100%{opacity:0;transform:translateY(22rem) rotate(540deg)}}
+    """
 
     /// Renders math, wires block tools to the native app, and supports find & scroll.
     static let script = """
@@ -317,6 +462,47 @@ public enum LessonHTML {
         secs.forEach(function(s){ if (s.getBoundingClientRect().top < 140) best = s.id; });
         return best;
       };
+      // Game layer: XP, levels, checkpoints, finish. The app stores each event; the page only shows it.
+      var xpEl = document.getElementById('xp');
+      function addXP(n){ if (!xpEl) return; xpEl.textContent = String(parseInt(xpEl.textContent || '0', 10) + n);
+        xpEl.parentElement.classList.remove('pop'); void xpEl.offsetWidth; xpEl.parentElement.classList.add('pop'); }
+      document.addEventListener('click', function(ev){
+        var opt = ev.target.closest('.checkpoint .opt'); if (!opt || opt.disabled) return;
+        var cp = opt.closest('.checkpoint'), answer = parseInt(cp.getAttribute('data-answer'), 10), picked = parseInt(opt.getAttribute('data-i'), 10);
+        var right = picked === answer;
+        cp.querySelectorAll('.opt').forEach(function(b){ b.disabled = true; if (parseInt(b.getAttribute('data-i'), 10) === answer) b.classList.add('correct'); });
+        if (!right) opt.classList.add('picked-wrong');
+        cp.classList.add('answered', right ? 'right' : 'wrong');
+        addXP(right ? \(ReaderGame.xpCorrect) : \(ReaderGame.xpTried));
+        post({act: 'checkpoint', id: cp.getAttribute('data-cp'), correct: right});
+      });
+      var levels = document.querySelectorAll('section.level'), doneCount = document.querySelectorAll('.hero.done').length;
+      var lvDone = document.getElementById('lvdone'), lvBar = document.getElementById('lvbar'), finish = document.getElementById('finish');
+      function finishUp(){ if (!finish || finish.classList.contains('unlocked')) return;
+        finish.classList.add('unlocked', 'celebrate'); addXP(\(ReaderGame.xpFinish)); post({act: 'finish'}); }
+      // Levels count only once the student actually reads: after they scroll, or after 20 s on a lesson that fits
+      // the screen. (While the page loads, everything is briefly "visible", which must not count.)
+      var armed = false;
+      function arm(){ if (armed || !io) return; armed = true;
+        document.querySelectorAll('.lv-end').forEach(function(el){ io.unobserve(el); io.observe(el); }); }
+      var io = null;
+      if ('IntersectionObserver' in window) {
+        window.addEventListener('scroll', function(){ if (window.scrollY > 40) arm(); }, {passive: true});
+        setTimeout(function(){ if (document.body.scrollHeight <= window.innerHeight + 40) arm(); }, 20000);
+        io = new IntersectionObserver(function(entries){ entries.forEach(function(en){
+          if (!armed || !en.isIntersecting) return;
+          var id = en.target.getAttribute('data-level'), sec = document.querySelector('section.level[data-level="' + id + '"]');
+          var hero = sec && sec.querySelector('.hero'); io.unobserve(en.target);
+          if (!hero || hero.classList.contains('done')) return;
+          hero.classList.add('done'); doneCount++; addXP(\(ReaderGame.xpLevel)); post({act: 'level', id: id});
+          if (lvDone) lvDone.textContent = String(doneCount);
+          if (lvBar && levels.length) lvBar.style.width = (doneCount * 100 / levels.length) + '%';
+          if (doneCount >= levels.length) finishUp();
+        }); }, {threshold: 1});
+        document.querySelectorAll('.lv-end').forEach(function(el){ io.observe(el); });
+        if (finish) new IntersectionObserver(function(es, o){ if (armed && es[0].isIntersecting && doneCount >= levels.length) { finishUp(); o.disconnect(); } },
+                                             {threshold: .6}).observe(finish);
+      }
       render();
       post({act: 'ready'});
       // "Read to the end": scrolled to the bottom, or a lesson that fits on screen stayed open for 30 s.

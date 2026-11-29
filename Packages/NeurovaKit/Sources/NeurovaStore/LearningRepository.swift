@@ -423,6 +423,58 @@ public struct LearningRepository: Sendable {
         }
     }
 
+    // MARK: In-lesson game (levels, checkpoints, completion)
+
+    public enum LessonGameEvent: Sendable, Equatable {
+        case level(sectionId: String)
+        case checkpoint(id: String, correct: Bool)
+        case finished
+    }
+
+    /// What the student already achieved inside a lesson's reader.
+    public struct LessonGameRecord: Sendable, Equatable {
+        public var answered: [String: Bool] = [:]
+        public var levels: Set<String> = []
+        public var finished = false
+        public init() {}
+    }
+
+    /// Records a lesson game event once: the first answer to a checkpoint counts, a level or the finish only once.
+    public func recordGame(_ event: LessonGameEvent, lessonId: String, at date: Date = .now) throws {
+        let (kind, ref): (String, String?) = switch event {
+        case .level(let id): ("lesson_level", String(id.prefix(64)))
+        case .checkpoint(let id, let correct): (correct ? "checkpoint_right" : "checkpoint_wrong", String(id.prefix(64)))
+        case .finished: ("lesson_finished", nil)
+        }
+        try db.writer.write { db in
+            guard let subjectId = try String.fetchOne(db, sql: "SELECT subject_id FROM lesson WHERE id = ?", arguments: [lessonId]) else { return }
+            let kinds = kind.hasPrefix("checkpoint_") ? ["checkpoint_right", "checkpoint_wrong"] : [kind]
+            let exists = try Bool.fetchOne(db, sql: """
+                SELECT 1 FROM activity_event WHERE lesson_id = ? AND kind IN (\(kinds.map { _ in "?" }.joined(separator: ",")))
+                  AND ref_id IS ?
+                """, arguments: StatementArguments([lessonId] + kinds + [ref])) == true
+            if !exists { try Self.event(db, kind: kind, subjectId: subjectId, lessonId: lessonId, ref: ref, at: date) }
+        }
+    }
+
+    public func gameRecord(lessonId: String) throws -> LessonGameRecord {
+        try db.writer.read { db in
+            var r = LessonGameRecord()
+            for row in try Row.fetchAll(db, sql: """
+                SELECT kind, ref_id FROM activity_event WHERE lesson_id = ?
+                  AND kind IN ('lesson_level', 'checkpoint_right', 'checkpoint_wrong', 'lesson_finished')
+                """, arguments: [lessonId]) {
+                let kind: String = row["kind"], ref: String? = row["ref_id"]
+                switch kind {
+                case "lesson_level": if let ref { r.levels.insert(ref) }
+                case "lesson_finished": r.finished = true
+                default: if let ref { r.answered[ref] = kind == "checkpoint_right" }
+                }
+            }
+            return r
+        }
+    }
+
     static func event(_ db: Database, kind: String, subjectId: String, lessonId: String?, ref: String?, at: Date) throws {
         try db.execute(sql: "INSERT INTO activity_event(id, kind, subject_id, lesson_id, ref_id, at) VALUES (?, ?, ?, ?, ?, ?)",
                        arguments: [UUID().uuidString, kind, subjectId, lessonId, ref, at])

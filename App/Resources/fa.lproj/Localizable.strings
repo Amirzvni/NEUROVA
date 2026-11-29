@@ -788,3 +788,15 @@
 "lesson.addNotes" = "افزودن جزوه به این جلسه…";
 "lesson.offShift" = "CORTANA خارج از شیفته، پس خوندن تا شیفت بعدی صبر می‌کنه.";
 "lesson.reviewNow" = "بررسی";
+
+/* Lesson game */
+"game.level" = "مرحله";
+"game.xp" = "امتیاز";
+"game.checkpoint" = "ایستگاه";
+"game.correct" = "درسته! 🎉";
+"game.wrong" = "نه دقیقاً. دلیلش:";
+"game.finishTitle" = "درس تموم شد!";
+"game.finishBody" = "همه‌ی مرحله‌ها رو رد کردی. آفرین!";
+"game.keyIdea" = "نکته‌ی کلیدی";
+"game.examTip" = "نکته‌ی امتحانی";
+"game.mistake" = "اشتباه رایج";

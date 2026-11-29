@@ -313,6 +313,23 @@ extension ProgressStats {
         let n = try env.db.writer.read { try Int.fetchOne($0, sql: "SELECT COUNT(*) FROM activity_event WHERE kind = 'lesson_read'") }
         #expect(n == 2)
     }
+
+    @Test func lessonGameEventsCountOnceAndFirstAnswerWins() throws {
+        let env = try StudyEnv()
+        let lesson = env.lessons[0].id
+        try env.repo.recordGame(.level(sectionId: "s1"), lessonId: lesson)
+        try env.repo.recordGame(.level(sectionId: "s1"), lessonId: lesson)            // scrolled past again
+        try env.repo.recordGame(.checkpoint(id: "c1", correct: false), lessonId: lesson)
+        try env.repo.recordGame(.checkpoint(id: "c1", correct: true), lessonId: lesson) // a second try doesn't count
+        try env.repo.recordGame(.checkpoint(id: "c2", correct: true), lessonId: lesson)
+        try env.repo.recordGame(.finished, lessonId: lesson)
+        try env.repo.recordGame(.finished, lessonId: lesson)
+        let r = try env.repo.gameRecord(lessonId: lesson)
+        #expect(r.levels == ["s1"] && r.answered == ["c1": false, "c2": true] && r.finished)
+        #expect(try env.repo.gameRecord(lessonId: env.lessons[1].id) == .init())
+        let n = try env.db.writer.read { try Int.fetchOne($0, sql: "SELECT COUNT(*) FROM activity_event") }
+        #expect(n == 4)
+    }
 }
 
 @Suite struct MigrationV7Tests {

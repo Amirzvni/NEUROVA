@@ -788,3 +788,15 @@
 "lesson.addNotes" = "Add notes to this lesson…";
 "lesson.offShift" = "CORTANA is off shift, so reading waits until her next shift.";
 "lesson.reviewNow" = "Review";
+
+/* Lesson game */
+"game.level" = "Level";
+"game.xp" = "XP";
+"game.checkpoint" = "Checkpoint";
+"game.correct" = "Correct! 🎉";
+"game.wrong" = "Not quite. Here's why:";
+"game.finishTitle" = "Lesson complete!";
+"game.finishBody" = "You went through every level. Nice work.";
+"game.keyIdea" = "Key idea";
+"game.examTip" = "Exam tip";
+"game.mistake" = "Common mistake";

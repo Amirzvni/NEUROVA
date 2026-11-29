@@ -44,12 +44,10 @@ struct RootView: View {
                 // The detail column's minimum size must never depend on the screen inside it. When it did, a lesson
                 // switching from its empty state to the reader (when an import landed) changed the column's min width
                 // during a constraints pass, and AppKit aborted (`_postWindowNeedsUpdateConstraints` from
-                // `SplitViewChildController.didUpdateMinSize`). GeometryReader has no intrinsic minimum, so the column's
-                // limits are exactly the fixed frame below.
-                GeometryReader { geo in
-                    detailContent.frame(width: geo.size.width, height: geo.size.height)
-                }
-                .frame(minWidth: 680, minHeight: 480)
+                // `SplitViewChildController.didUpdateMinSize`). `FixedMinimum` reports no minimum of its own, so the
+                // column's limits are exactly the frame below. (A GeometryReader did the same but broke the toolbar inset.)
+                FixedMinimum { detailContent }
+                    .frame(minWidth: 680, minHeight: 480)
             }
             .sheet(item: $model.editor) { route in
                 EditorSheet(route: route)
@@ -269,5 +267,17 @@ struct EmptyState: View {
             Spacer(minLength: 0)
         }
         .clayCard()
+    }
+}
+
+/// A container whose size is whatever it is offered: it never reports its content's minimum or ideal size upward.
+/// The content is laid out in exactly that space (anchored at the top) and clipped if it can't fit.
+struct FixedMinimum: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        CGSize(width: proposal.width ?? 0, height: proposal.height ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for view in subviews { view.place(at: bounds.origin, anchor: .topLeading, proposal: ProposedViewSize(bounds.size)) }
     }
 }

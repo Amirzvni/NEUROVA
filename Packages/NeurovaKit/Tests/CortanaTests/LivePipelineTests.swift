@@ -1,6 +1,7 @@
 import ClaudeEngine
 import Foundation
 import NeurovaDomain
+import NeurovaReader
 import NeurovaStore
 import Testing
 @testable import Cortana
@@ -112,5 +113,52 @@ struct LiveSettleTests {
         }
         #expect(d.item.status == .approved && d.openFlagCount == 0)
         #expect(d.flags.contains { $0.status == .resolved })
+    }
+}
+
+/// Opt-in: import → file → CORTANA composes and designs the lesson; dumps the reader page to NEUROVA_LIVE_HTML.
+@Suite(.enabled(if: ProcessInfo.processInfo.environment["NEUROVA_LIVE_CLAUDE"] == "1"
+                && ProcessInfo.processInfo.environment["NEUROVA_LIVE_FILE"] != nil), .timeLimit(.minutes(30)))
+struct LiveDesignTests {
+    @Test func cortanaDesignsARealLesson() async throws {
+        let env = ProcessInfo.processInfo.environment
+        let paths = AppPaths(root: FileManager.default.temporaryDirectory.appendingPathComponent("live-\(UUID().uuidString)"))
+        let (db, _) = try AppDatabase.open(paths: paths)
+        let lib = LibraryRepository(db)
+        let c = try lib.save(Campus(name: "دانشگاه"))
+        let t = try lib.save(Term(campusId: c.id, name: "پاییز"))
+        let s = try lib.save(Subject(termId: t.id, name: "اقتصاد کلان", primaryLanguage: .persian))
+        let engine = ClaudeEngine(executable: try #require(ClaudeLocator.locate()))
+        let model = env["NEUROVA_LIVE_MODEL"] ?? "claude-opus-5-5"
+        let pipeline = ImportPipeline(database: db, paths: paths, ai: engine, modelProvider: { model }, replyLanguage: { "Persian" })
+        let imports = ImportRepository(db)
+        let item = try imports.enqueue(fileAt: URL(fileURLWithPath: env["NEUROVA_LIVE_FILE"]!))
+        try imports.setDestination(item.id, .newLesson(subjectId: s.id, number: 1, title: "جلسه ۱"))
+        let start = Date()
+        for _ in 0..<60 {
+            await pipeline.runUntilIdle()
+            if let id = try imports.item(item.id)?.lessonId, try LessonContentRepository(db).current(id)?.createdBy == .cortana { break }
+            try await Task.sleep(for: .seconds(5))
+        }
+        let lessonId = try #require(try imports.item(item.id)?.lessonId)
+        let v = try #require(try LessonContentRepository(db).current(lessonId))
+        print("LIVE design after \(Int(Date().timeIntervalSince(start)))s by=\(v.createdBy) report=\(String(describing: v.report))")
+        let design = try #require(v.enrichment.design)
+        for (id, st) in design.sections { print("LIVE level \(id): \(st.art) \(st.accent) — \(st.goal ?? "-")") }
+        for vis in design.visuals { print("LIVE visual \(vis.kind) «\(vis.title ?? vis.text ?? "")» items=\(vis.items.count)") }
+        for cp in design.checkpoints { print("LIVE checkpoint «\(cp.question)» \(cp.options) ✓\(cp.answer)") }
+        #expect(!design.visuals.isEmpty && !design.sections.isEmpty)
+        if let out = env["NEUROVA_LIVE_HTML"] {
+            let html = LessonHTML.render(title: "جلسه ۱", subtitle: "اقتصاد کلان", lecture: v.lecture, enrichment: v.enrichment, notes: [],
+                                         highlighted: [], labels: .init(cortana: "CORTANA", yourNote: "یادداشت من", source: "منبع",
+                                                                        addNote: "یادداشت", highlight: "هایلایت", definition: "تعریف",
+                                                                        example: "مثال", diagram: "نمودار"),
+                                         prefs: ReaderPreferences(), uiRightToLeft: true,
+                                         gameLabels: GameLabels(level: "مرحله", xp: "امتیاز", checkpoint: "ایستگاه", correct: "درسته! 🎉",
+                                                                wrong: "نه دقیقاً. دلیلش:", finishTitle: "درس تموم شد!",
+                                                                finishBody: "همه‌ی مرحله‌ها رو رد کردی. آفرین!", keyIdea: "نکته‌ی کلیدی",
+                                                                examTip: "نکته‌ی امتحانی", mistake: "اشتباه رایج"))
+            try html.write(toFile: out, atomically: true, encoding: .utf8)
+        }
     }
 }

@@ -34,7 +34,7 @@ let package = Package(
         .testTarget(name: "ClaudeEngineTests", dependencies: ["ClaudeEngine"]),
         .testTarget(name: "NeurovaReaderTests", dependencies: ["NeurovaReader", "NeurovaLearning"]),
         .testTarget(name: "NeurovaImportTests", dependencies: ["NeurovaImport"]),
-        .testTarget(name: "CortanaTests", dependencies: ["Cortana", "NeurovaStore", "NeurovaImport", "ClaudeEngine", .product(name: "GRDB", package: "GRDB.swift")]),
+        .testTarget(name: "CortanaTests", dependencies: ["Cortana", "NeurovaStore", "NeurovaImport", "NeurovaReader", "ClaudeEngine", .product(name: "GRDB", package: "GRDB.swift")]),
     ],
     swiftLanguageModes: [.v6]
 )
