@@ -54,6 +54,8 @@ final class AppModel {
     var pendingAnchor: String?
     var agentObservers: [Task<Void, Never>] = []
     private var libraryLock: LibraryLock?
+    /// Open study sheet (review session, quiz, card list, generator).
+    var studyRoute: StudyRoute?
 
     private(set) var claude = ClaudeStatus()
     private(set) var library = LibrarySnapshot()

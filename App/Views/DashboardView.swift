@@ -15,6 +15,7 @@ struct DashboardView: View {
                     EmptyState(title: s("dashboard.empty.title"), message: s("dashboard.empty.body"),
                                actionTitle: s("campus.new")) { model.presentNewCampus() }
                 } else {
+                    TodayStudyCard()
                     upcoming
                 }
             }

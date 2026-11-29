@@ -49,6 +49,7 @@ struct ReaderWebView: NSViewRepresentable {
     enum ReaderAction: Equatable {
         case source(blockId: String), addNote(blockId: String), highlight(blockId: String), edit(blockId: String)
         case editNote(id: String), enrichment(id: String)
+        case readToEnd
     }
 
     func makeCoordinator() -> Coordinator { Coordinator(onAction: onAction, controller: controller) }
@@ -119,6 +120,7 @@ struct ReaderWebView: NSViewRepresentable {
             case "note": if let block { onAction(.addNote(blockId: block)) }
             case "highlight": if let block { onAction(.highlight(blockId: block)) }
             case "edit": if let block { onAction(.edit(blockId: block)) }
+            case "end": onAction(.readToEnd)
             case "editNote": if let id = body["note"] as? String { onAction(.editNote(id: String(id.prefix(64)))) }
             case "enrichment": if let id = body["id"] as? String { onAction(.enrichment(id: String(id.prefix(64)))) }
             default: break   // "ready" and anything unknown

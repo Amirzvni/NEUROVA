@@ -55,6 +55,7 @@ struct SubjectView: View {
                 header(d)
                 exams(d)
                 lessons(d)
+                StudySection(subjectId: d.subject.id, subjectName: d.subject.name)
             }
             .padding(Metrics.xxl)
             .frame(maxWidth: 900)

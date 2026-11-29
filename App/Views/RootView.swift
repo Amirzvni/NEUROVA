@@ -54,6 +54,18 @@ struct RootView: View {
             } message: { pending in
                 Text(model.trashMessage(pending))
             }
+            .sheet(item: $model.studyRoute) { route in
+                Group {
+                    switch route {
+                    case .review(let ids, let title): ReviewSessionView(subjectIds: ids, title: title)
+                    case .quiz(let id): QuizSessionView(quizId: id)
+                    case .cards(let subjectId): CardBrowserView(subjectId: subjectId)
+                    case .generate(let subjectId, let lessonIds, let kind): GenerateSheet(subjectId: subjectId, preselected: lessonIds, kind: kind)
+                    }
+                }
+                .environment(model).environment(\.strings, s).environment(\.locale, s.locale).environment(\.calendar, s.calendar)
+                .environment(\.layoutDirection, s.language.isRightToLeft ? .rightToLeft : .leftToRight)
+            }
             .sheet(item: Binding(get: { model.presentedReport.map(IdentifiedReport.init) },
                                  set: { if $0 == nil { model.presentedReport = nil } })) { item in
                 ShiftReportSheet(report: item.report).environment(model).environment(\.strings, s)

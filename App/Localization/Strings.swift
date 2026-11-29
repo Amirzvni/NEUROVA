@@ -41,7 +41,22 @@ struct Strings: Sendable {
     }
 
     /// Wraps a user-provided name (file name, title) so its own direction can't reorder it (e.g. «اقتصاد کلان.pdf»).
-    func isolate(_ name: String) -> String { "\u{2068}\(name)\u{2069}" }
+    /// In Persian names, Latin/math runs with their brackets are isolated left-to-right too, so a title such as
+    /// «روش هزینه‌ای (GDP = C + G + I + NX)» keeps its parentheses even when it wraps.
+    func isolate(_ name: String) -> String {
+        guard PersianText.containsArabicScript(name) else { return "\u{2068}\(name)\u{2069}" }
+        let runs = name.replacingOccurrences(of: #"[(\[]?[A-Za-z][A-Za-z0-9 +\-=*/^_.,:×−%]*[A-Za-z0-9)\]%]|[(\[]?[A-Za-z]"#,
+                                             with: "\u{2066}$0\u{2069}", options: .regularExpression)
+        return "\u{2068}\(runs)\u{2069}"
+    }
+
+    /// "a, b, c" in English, «الف، ب، ج» in Persian. Each item is isolated, and in Persian the comma is pinned
+    /// right-to-left with RLMs so it can't drift to the wrong side of an isolated name.
+    func list(_ items: [String]) -> String {
+        language.isRightToLeft
+            ? items.map(isolate).joined(separator: "\u{200F}،\u{200F} ")
+            : items.map(isolate).joined(separator: ", ")
+    }
 
     /// Persian UI uses the Solar Hijri calendar (e.g. ۷ آذر ۱۴۰۵); English uses Gregorian.
     var calendar: Calendar {

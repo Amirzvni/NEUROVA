@@ -57,6 +57,18 @@ enum Typography {
         }
     }
 
+    /// A custom size for content text (cards, questions); Persian text uses Vazirmatn.
+    static func font(size: CGFloat, weight: Font.Weight, persian: Bool) -> Font {
+        let ns: NSFont.Weight = switch weight {
+        case .black: .black; case .heavy: .heavy; case .bold: .bold; case .semibold: .semibold; case .medium: .medium
+        default: .regular
+        }
+        if persian { return .custom(vazirName(ns), size: size * 1.04) }
+        let base = NSFont.systemFont(ofSize: size, weight: ns)
+        let cascade = base.fontDescriptor.addingAttributes([.cascadeList: [NSFontDescriptor(name: vazirName(ns), size: size)]])
+        return Font(NSFont(descriptor: cascade, size: size) ?? base)
+    }
+
     static func font(_ style: TextStyle, language: ResolvedLanguage) -> Font {
         let key = "\(style)-\(language.rawValue)"
         if let f = cache[key] { return f }

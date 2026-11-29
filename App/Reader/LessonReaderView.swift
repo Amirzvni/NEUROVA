@@ -104,6 +104,20 @@ struct LessonReaderView: View {
             Button { sheet = .versions } label: { Label(s("reader.versions", s.number(r.versionCount)), systemImage: "clock.arrow.circlepath") }
             Button { exportPDF(r) } label: { Image(systemName: exporting ? "hourglass" : "square.and.arrow.up") }
                 .disabled(exporting || r.version == nil).accessibilityLabel(s("reader.exportPDF"))
+            Menu {
+                Button(s("generate.cards.lesson")) {
+                    if let sid = try? model.libraryRepository?.location(ofLesson: lessonId)?.subjectId {
+                        model.studyRoute = .generate(subjectId: sid, lessonIds: [lessonId], kind: .cards)
+                    }
+                }
+                Button(s("generate.quiz.lesson")) {
+                    if let sid = try? model.libraryRepository?.location(ofLesson: lessonId)?.subjectId {
+                        model.studyRoute = .generate(subjectId: sid, lessonIds: [lessonId], kind: .quiz)
+                    }
+                }
+            } label: { Image(systemName: "rectangle.stack.badge.plus") }
+            .menuStyle(.borderlessButton).fixedSize()
+            .help(s("generate.title")).accessibilityLabel(s("generate.title"))
             Button { showChat.toggle() } label: { Image(systemName: "bubble.left.and.text.bubble.right.fill") }
                 .help(s("chat.ask.lesson")).accessibilityLabel(s("chat.ask"))
         }
@@ -217,6 +231,7 @@ struct LessonReaderView: View {
         case .edit(let id): if let b = block(id) { sheet = .edit(b) }
         case .editNote(let id): if let n = r.notes.first(where: { $0.id == id }) { sheet = .note(id: n.id, anchor: n.anchorBlockId, body: n.body) }
         case .enrichment(let id): if let e = v.enrichment.blocks.first(where: { $0.id == id }) { sheet = .enrichment(e) }
+        case .readToEnd: model.recordLessonRead(lessonId)
         }
     }
 
