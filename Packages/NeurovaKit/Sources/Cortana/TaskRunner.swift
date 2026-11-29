@@ -27,6 +27,10 @@ extension ImportPipeline: TaskRunner {
             all = ((try? plan(for: item.id, completed: done)) ?? []).map(\.key)
         case "compose":
             all = ["compose"]
+        case "cards":
+            all = (studyPayload(task)?.lessonIds ?? []).map { "cards:\($0)" }
+        case "quiz":
+            all = ["quiz"]
         default:
             all = []
         }

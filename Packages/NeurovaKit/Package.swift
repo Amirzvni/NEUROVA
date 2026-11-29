@@ -12,6 +12,7 @@ let package = Package(
         .library(name: "NeurovaImport", targets: ["NeurovaImport"]),
         .library(name: "Cortana", targets: ["Cortana"]),
         .library(name: "NeurovaReader", targets: ["NeurovaReader"]),
+        .library(name: "NeurovaLearning", targets: ["NeurovaLearning"]),
     ],
     dependencies: [
         .package(url: "https://github.com/groue/GRDB.swift.git", exact: "7.12.0"),
@@ -20,12 +21,14 @@ let package = Package(
         .target(name: "NeurovaDomain"),
         .target(
             name: "NeurovaStore",
-            dependencies: ["NeurovaDomain", .product(name: "GRDB", package: "GRDB.swift")]
+            dependencies: ["NeurovaDomain", "NeurovaLearning", .product(name: "GRDB", package: "GRDB.swift")]
         ),
         .target(name: "ClaudeEngine"),
         .target(name: "NeurovaImport", dependencies: ["NeurovaDomain"]),
         .target(name: "NeurovaReader", dependencies: ["NeurovaDomain"]),
-        .target(name: "Cortana", dependencies: ["NeurovaDomain", "NeurovaStore", "NeurovaImport", "ClaudeEngine", .product(name: "GRDB", package: "GRDB.swift")]),
+        .target(name: "NeurovaLearning", dependencies: ["NeurovaDomain"]),
+        .target(name: "Cortana", dependencies: ["NeurovaDomain", "NeurovaStore", "NeurovaImport", "ClaudeEngine", "NeurovaLearning", .product(name: "GRDB", package: "GRDB.swift")]),
+        .testTarget(name: "NeurovaLearningTests", dependencies: ["NeurovaLearning"]),
         .testTarget(name: "NeurovaDomainTests", dependencies: ["NeurovaDomain"]),
         .testTarget(name: "NeurovaStoreTests", dependencies: ["NeurovaStore"]),
         .testTarget(name: "ClaudeEngineTests", dependencies: ["ClaudeEngine"]),

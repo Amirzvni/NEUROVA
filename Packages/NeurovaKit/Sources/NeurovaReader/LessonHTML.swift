@@ -319,6 +319,12 @@ public enum LessonHTML {
       };
       render();
       post({act: 'ready'});
+      // "Read to the end": scrolled to the bottom, or a lesson that fits on screen stayed open for 30 s.
+      var endSent = false;
+      function atEnd(){ return (window.innerHeight + window.scrollY) >= document.body.scrollHeight - 40; }
+      function checkEnd(){ if (!endSent && atEnd() && document.body.scrollHeight > window.innerHeight + 40) { endSent = true; post({act: 'end'}); } }
+      window.addEventListener('scroll', checkEnd, {passive: true});
+      setTimeout(function(){ if (!endSent && document.body.scrollHeight <= window.innerHeight + 40) { endSent = true; post({act: 'end'}); } }, 30000);
     })();
     """
 }

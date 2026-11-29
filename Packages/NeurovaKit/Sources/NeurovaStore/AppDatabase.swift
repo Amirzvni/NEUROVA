@@ -372,6 +372,110 @@ public final class AppDatabase: Sendable {
                 t.column("created_at", .datetime).notNull()
             }
         }
+        m.registerMigration("v6_learning") { db in
+            try db.create(table: "topic") { t in
+                t.primaryKey("id", .text)
+                t.column("subject_id", .text).notNull().indexed().references("subject", onDelete: .cascade)
+                t.column("name", .text).notNull()
+                t.column("key", .text).notNull()
+                t.uniqueKey(["subject_id", "key"])
+            }
+            try db.create(table: "card") { t in
+                t.primaryKey("id", .text)
+                t.column("subject_id", .text).notNull().indexed().references("subject", onDelete: .cascade)
+                t.column("lesson_id", .text).notNull().indexed().references("lesson", onDelete: .cascade)
+                t.column("block_id", .text).notNull()
+                t.column("front", .text).notNull()
+                t.column("back", .text).notNull()
+                t.column("front_key", .text).notNull()           // normalized front, for duplicate detection
+                t.column("topic_id", .text).references("topic", onDelete: .setNull)
+                t.column("origin", .text).notNull()
+                t.column("task_id", .text)
+                t.column("created_at", .datetime).notNull()
+                t.column("updated_at", .datetime).notNull()
+                t.column("suspended_at", .datetime)
+                t.column("deleted_at", .datetime)
+                // FSRS memory state (a cache of the review log, rebuildable from it)
+                t.column("state", .integer).notNull().defaults(to: 1)
+                t.column("step", .integer)
+                t.column("stability", .double)
+                t.column("difficulty", .double)
+                t.column("due_at", .datetime).notNull().indexed()
+                t.column("last_review_at", .datetime)
+                t.column("reps", .integer).notNull().defaults(to: 0)
+                t.column("lapses", .integer).notNull().defaults(to: 0)
+            }
+            try db.create(table: "review_log") { t in
+                t.primaryKey("id", .text)
+                t.column("card_id", .text).notNull().indexed().references("card", onDelete: .cascade)
+                t.column("rating", .integer).notNull()
+                t.column("reviewed_at", .datetime).notNull().indexed()
+                t.column("state_before", .integer).notNull()
+                t.column("state_after", .integer).notNull()
+                t.column("stability_after", .double).notNull()
+                t.column("difficulty_after", .double).notNull()
+                t.column("due_after", .datetime).notNull()
+                t.column("duration_ms", .integer)
+            }
+            try db.create(table: "quiz") { t in
+                t.primaryKey("id", .text)
+                t.column("subject_id", .text).notNull().indexed().references("subject", onDelete: .cascade)
+                t.column("title", .text).notNull()
+                t.column("lesson_ids_json", .text).notNull()
+                t.column("status", .text).notNull()
+                t.column("task_id", .text)
+                t.column("created_at", .datetime).notNull()
+                t.column("deleted_at", .datetime)
+            }
+            try db.create(table: "quiz_question") { t in
+                t.primaryKey("id", .text)
+                t.column("quiz_id", .text).notNull().indexed().references("quiz", onDelete: .cascade)
+                t.column("ordinal", .integer).notNull()
+                t.column("kind", .text).notNull()
+                t.column("prompt", .text).notNull()
+                t.column("options_json", .text).notNull().defaults(to: "[]")
+                t.column("answer_index", .integer)
+                t.column("answer_bool", .boolean)
+                t.column("answer_text", .text)
+                t.column("explanation", .text).notNull()
+                t.column("lesson_id", .text).notNull().references("lesson", onDelete: .cascade)
+                t.column("block_id", .text).notNull()
+                t.column("topic_id", .text).references("topic", onDelete: .setNull)
+            }
+            try db.create(table: "quiz_attempt") { t in
+                t.primaryKey("id", .text)
+                t.column("quiz_id", .text).notNull().indexed().references("quiz", onDelete: .cascade)
+                t.column("started_at", .datetime).notNull()
+                t.column("finished_at", .datetime)
+            }
+            try db.create(table: "quiz_answer") { t in
+                t.primaryKey("id", .text)
+                t.column("attempt_id", .text).notNull().indexed().references("quiz_attempt", onDelete: .cascade)
+                t.column("question_id", .text).notNull().references("quiz_question", onDelete: .cascade)
+                t.column("response", .text).notNull()
+                t.column("score", .double).notNull()
+                t.column("feedback", .text)
+                t.column("evaluated_by", .text).notNull()
+                t.column("answered_at", .datetime).notNull().indexed()
+                t.uniqueKey(["attempt_id", "question_id"])
+            }
+            try db.create(table: "activity_event") { t in
+                t.primaryKey("id", .text)
+                t.column("kind", .text).notNull()                // lesson_read | card_review | quiz_answer
+                t.column("subject_id", .text).notNull().indexed().references("subject", onDelete: .cascade)
+                t.column("lesson_id", .text).references("lesson", onDelete: .setNull)
+                t.column("ref_id", .text)
+                t.column("at", .datetime).notNull().indexed()
+            }
+            try db.create(table: "study_generation") { t in
+                t.primaryKey("task_id", .text)
+                t.column("kind", .text).notNull()                // cards | quiz
+                t.column("subject_id", .text).notNull().references("subject", onDelete: .cascade)
+                t.column("report_json", .text).notNull().defaults(to: "{}")
+                t.column("created_at", .datetime).notNull()
+                t.column("finished_at", .datetime)
+            }
+        }
         return m
     }
 }

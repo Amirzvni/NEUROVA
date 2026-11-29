@@ -78,6 +78,8 @@ public actor ImportPipeline {
 
     public func run(_ task: AgentTask, shouldStop: @escaping @Sendable () -> Bool = { false }) async {
         if task.kind == "compose" { await runCompose(task); return }
+        if task.kind == "cards" { await runCards(task, shouldStop: shouldStop); return }
+        if task.kind == "quiz" { await runQuiz(task, shouldStop: shouldStop); return }
         guard task.kind == "import" else {
             // Never mark work we don't know how to do as completed.
             try? tasks.update(task.id, status: .blocked, nextAction: NextAction.retryAfterError.rawValue,
@@ -443,6 +445,7 @@ public actor ImportPipeline {
         case ImportError.unreadable(let why): "Couldn't read the file: \(why)"
         case ImportError.emptyText: "The pasted text is empty."
         case is OutputError, ClaudeFailure.invalidOutput: "CORTANA's answer wasn't usable after several tries. You can retry."
+        case StudyError.noNotes: "These lessons don't have readable notes yet."
         default: "Something went wrong. Your file is safe; you can retry."
         }
     }
