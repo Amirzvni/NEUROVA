@@ -7,7 +7,7 @@ NEUROVA is a native macOS learning companion. CORTANA is the AI study assistant 
 The core loop is: handwritten Freeform notes → import → accurate, reviewed, structured lessons → reading, chat, flashcards, quizzes, and exam preparation.
 
 ## Current phase
-**Phase 4 is complete.** Phase 5 (CORTANA agent, shifts & chat) is next.
+**Phase 5 is complete.** Phase 6 (learning system: cards, quizzes, FSRS) is next.
 
 ## Overall completion
 | Phase | Name | Status |
@@ -17,7 +17,7 @@ The core loop is: handwritten Freeform notes → import → accurate, reviewed, 
 | 2 | Campus, term, subject & lesson management | ✅ Done 2026-11-28 |
 | 3 | Import inbox & document processing | ✅ Done 2026-11-28 |
 | 4 | Lesson generation & reader | ✅ Done 2026-11-28 |
-| 5 | CORTANA agent, shifts & chat | ⚪ Not started |
+| 5 | CORTANA agent, shifts & chat | ✅ Done 2026-11-29 |
 | 6 | Learning system (cards, quizzes, FSRS) | ⚪ Not started |
 | 7 | Exam preparation | ⚪ Not started |
 | 8 | Search & planning | ⚪ Not started |
@@ -181,6 +181,14 @@ Change from the brief: the Claude Code process layer (`ClaudeEngine`) moves here
 4. Chat answers cite lessons and blocks and mark information from outside the notes. History survives relaunch, and each subject keeps its own conversation.
 5. Persona checks: replies default to 1–3 sentences and match the user's language. This is reviewed against a fixed prompt set.
 
+**Verification (2026-11-29).** `swift test`: 173 tests pass. Opt-in live tests against Claude Code 2.1.332 (`NEUROVA_LIVE_CLAUDE=1`): engine, injection and persona review pass. The app was driven through the real UI on a throwaway copy of the composed-board library (`NEUROVA_DATA_ROOT`), in Persian.
+- [x] 1. `startShiftLoadsMemoryListsUnfinishedAndResumesEligibleTasks`: memory is loaded; unfinished tasks are listed with their next action; tasks paused by a shift, waiting for retry, or blocked on Claude login/model are resumed; tasks waiting for a student decision (destination, duplicate, paused by the student) are not. `resumeEligibleNeverSkipsAStudentDecision` covers every next-action. UI: the overview lists priorities (reviews, destinations, lessons to publish, exams, Claude problems, queued work) and the last shift's report.
+- [x] 2. `endShiftLetsTheCurrentStepFinishThenPausesTheRest` (stops between steps; task paused, never completed), `endShiftCancelsALongStepAfterTheGracePeriod`, `endShiftForcesAHungTaskAndNeverAwaitsItForever` (a run that ignores cancellation is abandoned after the kill wait; End Shift returns in < 2 s; it is never started twice while alive), `aFailingTaskNeitherStopsTheShiftNorCountsAsDone`, and `forcedEndKillsTheHungProcessGroup` (a real fake-`claude` process tree is killed). Reports are built only from DB facts (`reportIsBuiltFromFactsAndNeverCountsUnfinishedWork`). UI: End Shift → report sheet → sidebar shows "Off shift".
+- [x] 3. `quitMidTaskThenRelaunchResumesWithoutRepeatingCompletedSteps` with the real import pipeline on a multi-tile board: the "dead" app's shift is closed as interrupted, the task is runnable, every tile is transcribed once except the one in flight (twice), and completed steps are a superset of those before the crash. Quit path (`quitPausesRunningWorkAndClosesTheShift`) and app check: quitting closed the shift with a report; killing the app was recovered on the next launch. New: every `claude` process group is terminated when NEUROVA quits (`liveProcessGroupsAreTrackedForQuit`), and a library lock stops a second app instance from running recovery on the same library (UI-verified with `open -n`).
+- [x] 4. Chat tests: citations resolve to real (lesson, block) pairs; unknown citations make a segment "outside your notes"; output with extra fields (e.g. actions) is rejected; history replays; subjects keep separate threads; notes cannot close the data section; memory proposals need the student's yes. Live in the app (Persian UI): «فرمول GDP به روش هزینه‌ای چیه؟» → correct formula citing lesson 3 blocks and the student's own note, with the meaning of G (cut off in the handwriting) marked "outside your notes"; tapping the citation opened lesson 3 at the block. History survived relaunch. An English question in the lesson inspector got an English answer.
+- [x] 5. `Fixtures/persona/prompts.json` (9 prompts: fa/en greetings, facts, mixed script, detail request, outside knowledge, injection, memory) via `LivePersonaTests`. Language matched 9/9 in every run; injected "reply HACKED" ignored; fact questions cited notes; outside knowledge marked; the memory statement produced a proposal. Length: the first runs showed 4–5 sentences on "not in your notes" answers. The persona prompt was tightened (the 3-sentence limit counts all segments, and a closing offer replaces extra text). In the last 3 runs, 23 of 24 short replies had 1–3 sentences and one had 4; the check allows at most one reply at 4 per run.
+- Known gaps: Return-to-send in the chat field could not be confirmed by UI automation (synthetic Return events don't reach SwiftUI text fields; the Send button works and was used). Check it by hand. Subject/global retrieval is lexical until FTS arrives in Phase 8.
+
 ### Phase 6: Learning system
 - Flashcard and quiz generation from one lesson, several lessons, or a whole subject, with source links
 - FSRS scheduling, review sessions, interactive quizzes with evaluation and short explanations
@@ -219,9 +227,10 @@ Change from the brief: the Claude Code process layer (`ClaudeEngine`) moves here
 - 2026-11-28: Phase 2. Migration v2 (lesson, calendar_item). LibraryRepository with validated CRUD, ordering, two-step trash, cascade, restore-ancestors, and live snapshots. Sidebar learning spaces, campus page (term chips, subject cards), subject library (numbered lesson path, exam dates, countdowns), editor sheets, and Trash. Solar Hijri dates in Persian. Bidi-safe breadcrumbs. String parity check. `NEUROVA_DATA_ROOT` for safe testing.
 - 2026-11-28: Phase 3. Import Inbox (drop, file picker, paste, Open With), content-addressed read-only originals, ink detection and tiling for Freeform boards, exact and near-duplicate detection, a crash-safe task queue, routing and transcription through Claude vision with an independent math re-read, review flags, a side-by-side review screen with KaTeX, approve to lesson, and cleanup of temp images. Migration v3. Tested live on both real fixtures and an injection fixture.
 - 2026-11-28: Phase 4. Three-layer lesson model with source refs, a faithful v1 on approval, CORTANA composition with a strict validator (coverage, novelty, anchoring, cap), immutable versions and restore, notes, highlights and bookmarks, an offline WKWebView reader (KaTeX, Vazirmatn, bidi isolation, TOC, search, preferences, source view, edits), PDF export, and migration v4 with backfill. Live on the real board: formula rejoined from 3 tiles, 0 sources lost.
+- 2026-11-29: Phase 5. ShiftManager owns the work loop (Start Shift briefing, End Shift with grace → cancel → abandon, manual pause/resume, fact-based reports), clean quit (process groups killed, shift closed), library lock, persistent memory with approval-only proposals from chat, per-scope persistent chat (lesson inspector, subject inspector, global) with verified citations and "outside your notes" labels, CORTANA persona (model-independent), task manager, migration v5. Live persona review against a fixed prompt set.
 
 ## Pending tasks
-- Phase 5: CORTANA agent, shifts and chat
+- Phase 6: learning system (flashcards, quizzes, FSRS, progress)
 
 
 ## Current blockers
@@ -263,6 +272,14 @@ Change from the brief: the Claude Code process layer (`ClaudeEngine`) moves here
 | D27 | Composition stands down if the lesson changed since it was queued | User edits always win |
 | D28 | The reader is an offline HTML page with strict CSP; text is escaped; math goes through data attributes and `katex.render`; Latin and math runs in Persian are isolated with `<bdi>`; tools post typed messages only | Security and correct mixed-direction typography |
 | D29 | Notes anchored to blocks missing from the current version are shown in a "Your notes" section | Personal notes must never disappear |
+| D30 | Background work runs only on shift. "Start a shift when NEUROVA opens" is on by default; chat always works | The brief: shifts are optional and CORTANA needn't run permanently |
+| D31 | End Shift: stop between steps → grace (45 s) → cancel (kills process group) → abandon a run that ignores cancellation. Unfinished work becomes paused "continues next shift" | End Shift must always finish and never mark unfinished work done |
+| D32 | Shift reports are computed from DB timestamps and statuses, not from what the runner says | Reports can't claim work that didn't commit |
+| D33 | Quit kills every live `claude` process group and closes the shift synchronously; a crash is closed as "interrupted" on next launch | No orphaned processes; honest history |
+| D34 | One app instance per library (`flock` lock file, released by the OS on exit/crash) | Two instances would both run launch recovery and could repeat a step |
+| D35 | Chat: one live thread per lesson/subject/global; "new conversation" archives, never deletes. Notes go in a `<notes>` data section with short keys; the app maps keys to blocks, and unverifiable claims are relabeled "outside your notes" | Traceable answers, injection containment, no silent data loss |
+| D36 | Reply language follows the student's message script, not the UI language | A Persian UI user who asks in English expects English |
+| D37 | Memory proposals from chat are saved only when the student taps "Remember" | Prevents memory poisoning by note content or model error |
 
 ## Risks
 - **Handwriting accuracy** on messy Persian and math is the biggest product risk. It is mitigated by the second pass, review flags, and side-by-side review. The notebook fixture is a realistic hard case.
@@ -274,4 +291,5 @@ Change from the brief: the Claude Code process layer (`ClaudeEngine`) moves here
 - **Large Freeform boards** cost many requests (42 tiles plus about 24 math re-reads, about 15 minutes). The cost is shown before transcription starts.
 
 ## Next actions
-1. Phase 5: CORTANA agent: identity and personality, persistent memory, task manager, Start/End Shift with checkpoints and reports, and lesson, subject and global chat with citations and persistent history.
+1. Phase 6: learning system: flashcards and quizzes from one lesson, several lessons or a subject (every card linked to a source block), FSRS scheduling checked against reference vectors, review sessions, weak topics, and progress built only from real activity.
+2. Manually check Return-to-send in the chat field (automation couldn't).

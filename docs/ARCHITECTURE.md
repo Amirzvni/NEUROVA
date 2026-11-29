@@ -12,7 +12,7 @@ NeurovaKit services (actors)
    ├─ Store ──────────── SQLite (GRDB, WAL) ── ~/Library/Application Support/NEUROVA/neurova.sqlite
    ├─ FileStore ──────── originals/<sha256[0..2]>/<sha256>.<ext>  (read-only)
    │                     renders/<pageId>.png, thumbs/
-   ├─ JobRunner ──────── persistent agent_task queue, idempotent steps, checkpoints
+   ├─ ShiftManager ───── owns the agent_task work loop (on shift only), End Shift, pause/resume, reports
    └─ ClaudeEngine ───── spawns `claude -p …` per job inside jobs/<taskId>/ (scratch, deleted after success)
 ```
 
@@ -63,10 +63,17 @@ Planning
 
 Agent (CORTANA)
 - `agent_task(id, kind, title, status[pending|in_progress|completed|blocked|paused], priority, progress, payload_json, refs_json, next_action, last_error, attempts, idempotency_key UNIQUE, created_at, updated_at, completed_at)`
-- `agent_task_step(id, task_id, ordinal, name, status, output_ref, started_at, completed_at)`. Each step has an output that is committed atomically, which makes it idempotent.
-- `agent_checkpoint(id, task_id, step_id, state_json, created_at)`
-- `shift(id, started_at, ended_at, status[active|ending|ended|ended_with_errors], report_md)`
-- `agent_memory(id, kind[preference|fact|decision|blocker], content, source, created_at, expires_at?)`
+- `agent_task_step(id, task_id, key, status, attempts, error, started_at, completed_at)`. A step's output is committed in the same transaction as its completion; completed steps are the checkpoints.
+- `shift(id, started_at, ended_at, status[active|ending|ended|ended_with_errors|interrupted], report_json)`. The report is computed from DB facts when the shift closes.
+- `agent_memory(id, kind[preference|fact|goal|decision|blocker], content, source[user|chat|shift], subject_id?, created_at, updated_at)`
+- `chat_thread(id, scope[lesson|subject|global], lesson_id?, subject_id?, created_at, updated_at, archived_at?)`: one live thread per scope (partial unique index); "new conversation" archives.
+- `chat_message(id, thread_id, role, text, segments_json, proposals_json, status[pending|done|failed], error, model, created_at)`
+
+Shifts (`ShiftManager`, an actor in Cortana)
+- Only the shift manager claims queued tasks. Off shift, nothing runs in the background (chat still answers).
+- Start Shift: close a stale shift, recover interrupted work, resume eligible tasks (never those waiting for a student decision), and return a briefing (memory, previous report, unfinished tasks with next actions, priorities).
+- End Shift: stop claiming → let the current step finish (grace) → cancel (kills the `claude` process group) → abandon a run that ignores cancellation (it is never claimed again while alive) → pause unfinished work → close with a report.
+- Quit: kill all live `claude` process groups and close the shift synchronously. A crash is closed as "interrupted" at next launch. One app instance per library (`flock`).
 - `setting(key PK, value_json)`. Secrets never go here; they go in the Keychain.
 
 ## 3. Claude Code integration (`ClaudeEngine`)
@@ -109,10 +116,10 @@ cwd = jobs/<taskId>/   (contains only copies of the pages this task needs)
 - The model never triggers actions directly. CORTANA "actions" (create cards, plan, calendar) are typed proposals that the app applies, and the user confirms any that are destructive or external.
 
 ## 6. Chat context
-- Lesson scope: the current lesson version, its personal notes, and the subject outline.
-- Subject scope: FTS-retrieved blocks across lessons plus lesson summaries. Context is bounded by a token budget.
-- Global scope: FTS across subjects, grouped by subject.
-- Answers carry citations as `{lessonId, blockId}`. The app renders them as links and labels any part that is "outside your notes".
+- Lesson scope: the current version's lecture blocks, CORTANA's enrichment and the student's notes, each with a short key (`[n12]`).
+- Subject and global scope: everything if it fits the budget (60k characters); otherwise the most relevant blocks (Persian-normalized lexical scoring, with neighbours), then an even spread across lessons, plus a lesson outline. FTS replaces the scoring in Phase 8.
+- The model returns segments `{text, cites[], outside}`. The app maps keys to `{lessonId, blockId, layer}`; a segment whose cites can't be verified is relabeled "outside your notes".
+- Memory (student-approved) goes in a `<memory>` section; the reply language follows the script of the student's message.
 - Each conversation's history is stored in the DB and replayed as compact context. Claude Code sessions are not reused.
 
 ## 7. Search

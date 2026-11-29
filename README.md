@@ -4,7 +4,7 @@
 
 A personal, AI-powered university companion for macOS. NEUROVA turns handwritten Apple Pencil notes (Persian, English, math) into accurate, structured, readable lessons. Its built-in study assistant, **CORTANA**, runs on your own Claude Code installation.
 
-> Status: **Phase 4 complete.** Approved notes become textbook-quality lessons: your lecture, CORTANA's short additions and your own notes, each traceable to your handwriting. Next: CORTANA chat and shifts. See [state.md](state.md).
+> Status: **Phase 5 complete.** CORTANA chats about a lesson, a subject or all your notes, cites exactly where each answer comes from, and works in shifts you control. Next: flashcards, quizzes and spaced repetition. See [state.md](state.md).
 
 ## Install (DMG)
 1. Download `NEUROVA-<version>.dmg`, open it, and drag **NEUROVA** into **Applications**.
@@ -15,6 +15,9 @@ Requires macOS 15 or later, on Apple Silicon or Intel.
 
 ## Features
 Already working:
+- **Chat with CORTANA** about one lesson (side panel in the reader), a whole subject, or everything. Answers are short, in the language you write in, and cite the exact spot in your notes; tap a citation to jump there. Anything from outside your notes is clearly marked. Each lesson and subject keeps its own conversation, saved on your Mac
+- **Shifts**: Start Shift and CORTANA loads her memory, resumes unfinished work and shows what needs you. End Shift and she finishes or safely pauses the current step and writes a short report. Unfinished work is never reported as done. Pause or resume any task yourself
+- **Memory**: preferences, goals and facts CORTANA keeps in mind across shifts. She only remembers something from chat if you say yes
 - **Lesson reader**: textbook layout with LaTeX math and Persian typography, table of contents, search, highlights, bookmarks, reading options, and "show original handwriting" for any line
 - **Three separate layers**: your lecture content, CORTANA's additions (blue, capped and removable), and your personal notes (yellow, never touched by AI)
 - **CORTANA organizes each lesson** into sections, rejoins formulas split across tiles, and removes duplicates. A validator guarantees nothing from your notes is lost or reworded
@@ -31,7 +34,7 @@ Already working:
 - Claude Code engine: detects whether it's installed and logged in, checks model availability, streams responses, enforces timeouts, supports cancellation, and runs with every tool disabled
 
 Planned:
-- CORTANA chat, Start/End Shift, flashcards, FSRS spaced repetition, quizzes, exam preparation, search and planner
+- Flashcards, FSRS spaced repetition, quizzes, exam preparation, search and planner
 
 ## Technology
 Swift 6 · SwiftUI · GRDB (SQLite) · RealityKit · PDFKit · Vision · Claude Code CLI. No other AI providers. Everything stays local.
