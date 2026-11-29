@@ -14,6 +14,7 @@ enum StudyRoute: Identifiable, Hashable {
     case quiz(String)
     case cards(subjectId: String)
     case generate(subjectId: String, lessonIds: [String], kind: GenerateKind)
+    case newExamPrep(subjectId: String, examId: String?)
 
     var id: String {
         switch self {
@@ -21,6 +22,7 @@ enum StudyRoute: Identifiable, Hashable {
         case .quiz(let id): "quiz-\(id)"
         case .cards(let id): "cards-\(id)"
         case .generate(let id, _, let kind): "gen-\(id)-\(kind.rawValue)"
+        case .newExamPrep(let id, _): "prep-\(id)"
         }
     }
 }
@@ -101,6 +103,46 @@ extension AppModel {
         studyRoute = nil
         pendingAnchor = "b-\(source.blockId)"
         openLesson(source.lessonId)
+    }
+
+    // MARK: Exam preparation
+
+    var examPreps: ExamPrepRepository? { database.map(ExamPrepRepository.init) }
+
+    /// Returns an error message, or nil when created (and opened).
+    func createExamPrep(subjectId: String, examId: String?, title: String, lessonIds: [String]) -> String? {
+        guard let examPreps else { return strings("error.saveFailed") }
+        do {
+            let id = try examPreps.create(subjectId: subjectId, examId: examId, title: title, lessonIds: lessonIds)
+            studyRoute = nil
+            route = .examPrep(id)
+            return nil
+        } catch LearningError.noLessons {
+            return strings("study.pickLessons")
+        } catch {
+            return strings("error.saveFailed")
+        }
+    }
+
+    func regenerateRevision(_ prepId: String) {
+        do { try examPreps?.regenerate(prepId: prepId) } catch { alertMessage = strings("error.saveFailed") }
+    }
+
+    func retryRevision(_ docId: String) {
+        do { try examPreps?.retry(docId: docId) } catch { alertMessage = strings("error.saveFailed") }
+    }
+
+    /// A practice exam over the prep's lessons, weighted to the topics the student's results flag.
+    func requestPracticeExam(_ prep: ExamPrep, focus: [String], number: Int) {
+        do {
+            try learning?.requestQuiz(subjectId: prep.subjectId, lessonIds: prep.lessonIds,
+                                      title: strings("exam.practiceTitle", strings.number(number), prep.title),
+                                      questionCount: 20, kind: .practiceExam, examPrepId: prep.id, focus: Array(focus.prefix(5)))
+        } catch { alertMessage = strings("error.saveFailed") }
+    }
+
+    func deleteExamPrep(_ id: String) {
+        do { try examPreps?.delete(id); route = .dashboard } catch { alertMessage = strings("error.saveFailed") }
     }
 
     func recordLessonRead(_ lessonId: String) {

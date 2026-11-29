@@ -4,7 +4,7 @@ import NeurovaStore
 
 /// Top-level navigation destinations (sidebar).
 enum Route: Hashable {
-    case dashboard, inbox, cortana, review(String), campus(String), trash, settings
+    case dashboard, inbox, cortana, review(String), campus(String), examPrep(String), trash, settings
 }
 
 enum CortanaTab: String, CaseIterable, Hashable {

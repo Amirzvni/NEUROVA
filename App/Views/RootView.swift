@@ -27,6 +27,7 @@ struct RootView: View {
                         case .cortana: CortanaView()
                         case .review(let id): ReviewView(importId: id).id(id)
                         case .campus(let id): CampusView(campusId: id).id(id)
+                        case .examPrep(let id): ExamPrepView(prepId: id).id(id)
                         case .trash: TrashView()
                         case .settings: SettingsView()
                         }
@@ -61,6 +62,7 @@ struct RootView: View {
                     case .quiz(let id): QuizSessionView(quizId: id)
                     case .cards(let subjectId): CardBrowserView(subjectId: subjectId)
                     case .generate(let subjectId, let lessonIds, let kind): GenerateSheet(subjectId: subjectId, preselected: lessonIds, kind: kind)
+                    case .newExamPrep(let subjectId, let examId): NewExamPrepSheet(subjectId: subjectId, examId: examId)
                     }
                 }
                 .environment(model).environment(\.strings, s).environment(\.locale, s.locale).environment(\.calendar, s.calendar)

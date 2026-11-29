@@ -15,6 +15,7 @@ struct StudySection: View {
     @State private var quizzes: [Quiz] = []
     @State private var generations: [GenerationStatus] = []
     @State private var stats = ProgressStats()
+    @State private var preps: [ExamPrep] = []
 
     var body: some View {
         VStack(alignment: .leading, spacing: Metrics.l) {
@@ -31,6 +32,7 @@ struct StudySection: View {
                 .buttonStyle(ClaySecondaryButtonStyle())
             }
             reviewCard
+            examPrepCard
             ForEach(generations.filter(showGeneration)) { generationRow($0) }
             if !quizzes.isEmpty { quizList }
             if stats.cards > 0 || stats.quizAnswers30d > 0 || stats.lessonsRead > 0 {
@@ -45,6 +47,10 @@ struct StudySection: View {
         .task(id: subjectId) { await observeCards() }
         .task(id: subjectId) { await observeQuizzes() }
         .task(id: subjectId) { await observeGenerations() }
+        .task(id: subjectId) {
+            guard let repo = model.examPreps else { return }
+            do { for try await list in repo.observePreps(subjectId: subjectId) { preps = list } } catch {}
+        }
         .onChange(of: model.studyRoute) { _, new in if new == nil { refresh() } }
     }
 
@@ -67,6 +73,39 @@ struct StudySection: View {
             .disabled(due == 0)
         }
         .clayCard(tint: Palette.violet)
+    }
+
+    private var examPrepCard: some View {
+        VStack(alignment: .leading, spacing: Metrics.s) {
+            HStack(spacing: Metrics.l) {
+                IconBadge(systemName: "graduationcap.fill", fill: Palette.coral, lip: Palette.coralLip, size: 50)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(s("prep.card.title")).nFont(.headline).foregroundStyle(Palette.textPrimary)
+                    Text(s("prep.card.body")).nFont(.callout).foregroundStyle(Palette.textSecondary).fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer()
+                Button { model.studyRoute = .newExamPrep(subjectId: subjectId, examId: nil) } label: {
+                    Label(s("prep.new"), systemImage: "plus")
+                }
+                .buttonStyle(ClayButtonStyle(fill: Palette.coral, lip: Palette.coralLip))
+            }
+            ForEach(preps) { p in
+                Button { model.route = .examPrep(p.id) } label: {
+                    HStack {
+                        Image(systemName: "doc.text.fill").foregroundStyle(Palette.coral)
+                        Text(p.title).nFont(.body).foregroundStyle(Palette.textPrimary)
+                        if let e = p.exam { Text("· " + s.date(e.dueAt, time: .omitted)).nFont(.caption).foregroundStyle(Palette.textSecondary) }
+                        Spacer()
+                        if p.latest?.status == .generating { ProgressView().controlSize(.small) }
+                        Image(systemName: "chevron.forward").foregroundStyle(Palette.textSecondary)
+                    }
+                    .padding(Metrics.s)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .clayCard(tint: Palette.coral)
     }
 
     private func showGeneration(_ g: GenerationStatus) -> Bool {

@@ -52,7 +52,8 @@ struct QuizSessionView: View {
             IconBadge(systemName: "checklist", fill: Palette.sky, lip: Palette.skyLip, size: 34)
             VStack(alignment: .leading, spacing: 0) {
                 Text(quiz?.title ?? s("quiz.title")).nFont(.headline).foregroundStyle(Palette.textPrimary).lineLimit(1)
-                Text(s("quiz.practiceNote")).nFont(.caption).foregroundStyle(Palette.textSecondary)
+                Text(quiz?.kind == .practiceExam ? s("exam.practiceLabel") : s("quiz.practiceNote")).nFont(.caption)
+                    .foregroundStyle(quiz?.kind == .practiceExam ? Palette.coral : Palette.textSecondary)
             }
             Spacer()
             if !finished, !questions.isEmpty {

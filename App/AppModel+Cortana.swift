@@ -254,6 +254,7 @@ extension AppModel {
         case "compose": strings("step.compose")
         case "cards": strings("step.cards")
         case "quiz": strings("step.quiz")
+        case "revision": strings("step.revision")
         default: key
         }
     }
@@ -264,6 +265,7 @@ extension AppModel {
         case "compose": strings("task.kind.compose")
         case "cards": strings("task.kind.cards")
         case "quiz": strings("task.kind.quiz")
+        case "revision": strings("task.kind.revision")
         default: kind
         }
     }
