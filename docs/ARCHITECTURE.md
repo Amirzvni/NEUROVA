@@ -47,14 +47,16 @@ Chat
 - `message(id, conversation_id, role[user|cortana], body, citations_json, model_id, created_at, status[complete|partial|failed])`
 
 Learning
-- `flashcard(id, subject_id, lesson_id, source_block_id, front, back, kind, created_at, suspended)`
-- `card_state(card_id PK, state, stability, difficulty, due, reps, lapses, last_review)`
-- `review_log(id, card_id, rating[1-4], reviewed_at, elapsed_days, scheduled_days, state_before)`
-- `quiz(id, subject_id, scope_json, created_at, model_id)`, `quiz_question(id, quiz_id, type[mcq|tf|short|descriptive|math], prompt, choices_json, answer_json, source_refs_json, topic_ids)`
-- `quiz_attempt(id, quiz_id, started_at, finished_at)`, `quiz_answer(id, attempt_id, question_id, response, score, correct, feedback)`
-- `topic(id, subject_id, name)` and `topic_link(topic_id, ref_kind, ref_id)`. Weak topics are computed from review_log and quiz_answer.
-- `activity_event(id, kind, ref_kind, ref_id, at)`. Progress comes only from real events such as a lesson read to the end, a card reviewed or a quiz answered.
-- `achievement(key PK, unlocked_at)`
+(Implemented in v6_learning.)
+- `card(id, subject_id, lesson_id, block_id, front, back, front_key, topic_id, origin, task_id, created_at, updated_at, suspended_at, deleted_at,` FSRS state: `state, step, stability, difficulty, due_at, last_review_at, reps, lapses)`. The FSRS columns are a cache: replaying `review_log` reproduces them exactly (fuzz is seeded by card id + rep count).
+- `review_log(id, card_id, rating[1-4], reviewed_at, state_before, state_after, stability_after, difficulty_after, due_after, duration_ms)`: append-only.
+- `quiz(id, subject_id, title, lesson_ids_json, status[generating|ready|failed], task_id, created_at, deleted_at)`, `quiz_question(id, quiz_id, ordinal, kind[mcq|true_false|short], prompt, options_json, answer_index, answer_bool, answer_text, explanation, lesson_id, block_id, topic_id)`
+- `quiz_attempt(id, quiz_id, started_at, finished_at)`, `quiz_answer(id, attempt_id, question_id, response, score[0|0.5|1], feedback, evaluated_by[auto|cortana|self], answered_at)`, one answer per question per attempt.
+- `topic(id, subject_id, name, key)`: shared by cards and questions; weak topics are computed from review_log and quiz_answer (recency-weighted, at least 3 answers).
+- `activity_event(id, kind[lesson_read|card_review|quiz_answer], subject_id, lesson_id, ref_id, at)`. Progress (streak, 30-day strip, retention, quiz accuracy, lessons read) is computed on demand from these tables; there are no counters.
+- `study_generation(task_id, kind, subject_id, report_json, created_at, finished_at)`: what a card/quiz task produced and what it rejected.
+- Scheduling: FSRS-6 ported from py-fsrs 6.3.4 and checked against 2,285 reference reviews (`Fixtures/fsrs/vectors.json`, `scripts/fsrs-vectors.py`).
+- Generation: lecture blocks only (not CORTANA's additions) are sent as keyed lines; every card/question names its key, and the app rejects unknown keys, ungrounded answers (novelty > 0.75 vs. the source section), duplicates and malformed items. Multiple-choice options are shuffled by the app.
 
 Planning
 - `calendar_item(id, subject_id?, kind[exam|assignment|goal|event], title, starts_at, due_at, notes, external_event_id?)`

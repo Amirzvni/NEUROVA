@@ -4,7 +4,7 @@
 
 A personal, AI-powered university companion for macOS. NEUROVA turns handwritten Apple Pencil notes (Persian, English, math) into accurate, structured, readable lessons. Its built-in study assistant, **CORTANA**, runs on your own Claude Code installation.
 
-> Status: **Phase 5 complete.** CORTANA chats about a lesson, a subject or all your notes, cites exactly where each answer comes from, and works in shifts you control. Next: flashcards, quizzes and spaced repetition. See [state.md](state.md).
+> Status: **Phase 6 complete.** CORTANA turns your notes into flashcards and practice quizzes, every item linked to the line it came from, scheduled with FSRS spaced repetition, and your progress comes only from what you actually study. Next: exam preparation. See [state.md](state.md).
 
 ## Install (DMG)
 1. Download `NEUROVA-<version>.dmg`, open it, and drag **NEUROVA** into **Applications**.
@@ -15,6 +15,10 @@ Requires macOS 15 or later, on Apple Silicon or Intel.
 
 ## Features
 Already working:
+- **Flashcards and quizzes** from one lesson, several, or a whole subject. CORTANA writes them from your lecture notes only, and anything not backed by a line of your notes is rejected. Tap "See in notes" on any card or question
+- **Spaced repetition (FSRS-6)**, checked against the official reference implementation, with Again/Hard/Good/Easy and the next interval shown on each button. Just looking at a card never changes its schedule
+- **Practice quizzes**: multiple choice, true/false and short answers with instant feedback and a short explanation. CORTANA grades short answers (a wrong sign counts as wrong); if she is unavailable, you grade yourself against the expected answer
+- **Progress**: study streak, 30-day activity, lessons read, recall rate, quiz accuracy and topics to strengthen, per subject and per learning space, all computed from your real reviews and answers
 - **Chat with CORTANA** about one lesson (side panel in the reader), a whole subject, or everything. Answers are short, in the language you write in, and cite the exact spot in your notes; tap a citation to jump there. Anything from outside your notes is clearly marked. Each lesson and subject keeps its own conversation, saved on your Mac
 - **Shifts**: Start Shift and CORTANA loads her memory, resumes unfinished work and shows what needs you. End Shift and she finishes or safely pauses the current step and writes a short report. Unfinished work is never reported as done. Pause or resume any task yourself
 - **Memory**: preferences, goals and facts CORTANA keeps in mind across shifts. She only remembers something from chat if you say yes
@@ -34,7 +38,7 @@ Already working:
 - Claude Code engine: detects whether it's installed and logged in, checks model availability, streams responses, enforces timeouts, supports cancellation, and runs with every tool disabled
 
 Planned:
-- Flashcards, FSRS spaced repetition, quizzes, exam preparation, search and planner
+- Exam preparation, search and planner
 
 ## Technology
 Swift 6 · SwiftUI · GRDB (SQLite) · RealityKit · PDFKit · Vision · Claude Code CLI. No other AI providers. Everything stays local.
