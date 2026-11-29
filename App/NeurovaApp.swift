@@ -1,8 +1,16 @@
 import NeurovaDomain
 import SwiftUI
 
+/// Quit hook: no `claude` process may outlive NEUROVA, and an open shift is closed with a report.
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationWillTerminate(_ notification: Notification) {
+        MainActor.assumeIsolated { AppModel.current?.prepareForQuit() }
+    }
+}
+
 @main
 struct NeurovaApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var model = AppModel()
 
     init() {

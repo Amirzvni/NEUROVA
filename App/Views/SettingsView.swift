@@ -35,6 +35,17 @@ struct SettingsView: View {
                     EngineSettings()
                 }
 
+                section(s("settings.cortana"), icon: "bolt.fill", accent: "violet") {
+                    Toggle(isOn: $model.autoStartShift) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(s("settings.autoShift")).nFont(.body).foregroundStyle(Palette.textPrimary)
+                            Text(s("settings.autoShift.help")).nFont(.caption).foregroundStyle(Palette.textSecondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    .toggleStyle(.switch)
+                }
+
                 section(s("settings.data"), icon: "externaldrive.fill", accent: "teal") {
                     DataSettings()
                 }

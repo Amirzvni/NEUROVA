@@ -11,6 +11,7 @@ struct SubjectView: View {
     @Environment(\.strings) private var s
     @State private var detail: SubjectDetail?
     @State private var loaded = false
+    @State private var showChat = false
 
     var body: some View {
         Group {
@@ -25,6 +26,13 @@ struct SubjectView: View {
         .task(id: subjectId) {
             if model.pendingSubjectId == subjectId, model.pendingLessonId == nil { model.pendingSubjectId = nil }
             await observe()
+        }
+        .inspector(isPresented: $showChat) {
+            ChatPanel(scope: .subject(subjectId), onCite: { c in
+                model.pendingAnchor = AppModel.anchor(for: c)
+                onOpenLesson(c.lessonId)
+            }, compact: true)
+            .inspectorColumnWidth(min: 300, ideal: 380, max: 520)
         }
     }
 
@@ -63,6 +71,9 @@ struct SubjectView: View {
                 Text(s.path([d.campus.name, d.term.name])).nFont(.callout).foregroundStyle(Palette.textSecondary)
             }
             Spacer()
+            Button { showChat.toggle() } label: { Label(s("chat.ask"), systemImage: "bubble.left.and.text.bubble.right.fill") }
+                .buttonStyle(ClaySecondaryButtonStyle())
+                .help(s("chat.ask.subject"))
             Menu {
                 Button(s("common.edit")) { model.editor = .subject(d.subject, isNew: false) }
                 Divider()

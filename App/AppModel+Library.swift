@@ -4,7 +4,11 @@ import NeurovaStore
 
 /// Top-level navigation destinations (sidebar).
 enum Route: Hashable {
-    case dashboard, inbox, review(String), campus(String), trash, settings
+    case dashboard, inbox, cortana, review(String), campus(String), trash, settings
+}
+
+enum CortanaTab: String, CaseIterable, Hashable {
+    case overview, chat, tasks, memory, shifts
 }
 
 /// Which editor sheet is open, and whether it creates or edits.

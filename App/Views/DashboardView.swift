@@ -42,6 +42,10 @@ struct DashboardView: View {
                 Text(s("dashboard.subtitle")).nFont(.body).foregroundStyle(Palette.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                 ClaudeStatusPill().padding(.top, Metrics.s)
+                HStack(spacing: Metrics.m) {
+                    ShiftStatusLine()
+                    Button(s("dashboard.openCortana")) { model.route = .cortana }.buttonStyle(.borderless)
+                }
             }
             Spacer(minLength: 0)
         }

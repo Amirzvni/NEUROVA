@@ -29,6 +29,16 @@ struct InboxView: View {
                         .buttonStyle(ClayButtonStyle())
                 }
                 dropZone
+                if !model.isOnShift, model.inbox.contains(where: { $0.item.status.isActive || $0.item.status == .waitingForAI }) {
+                    HStack(spacing: Metrics.m) {
+                        MascotView(mood: .sleepy).frame(width: 44, height: 44)
+                        Text(s("inbox.offShift")).nFont(.body).foregroundStyle(Palette.textPrimary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer()
+                        ShiftButton(compact: true)
+                    }
+                    .clayCard(tint: Palette.sun)
+                }
                 ForEach(model.inbox) { row in
                     ImportCard(row: row, onDestination: { destinationFor = row }, onDiscard: { confirmDiscard = row })
                 }

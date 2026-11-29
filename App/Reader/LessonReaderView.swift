@@ -18,6 +18,7 @@ struct LessonReaderView: View {
     @State private var showPrefs = false
     @State private var showTOC = true
     @State private var exporting = false
+    @State private var showChat = false
 
     enum ReaderSheet: Identifiable {
         case source([SourceRef]), note(id: String?, anchor: String?, body: String), edit(LectureBlock), enrichment(EnrichmentBlock), versions
@@ -39,7 +40,14 @@ struct LessonReaderView: View {
         .background(Palette.background)
         .task(id: lessonId) {
             if model.pendingLessonId == lessonId { model.pendingLessonId = nil; model.pendingSubjectId = nil }   // navigation arrived
+            if let anchor = model.pendingAnchor { model.pendingAnchor = nil; controller.scrollWhenReady(anchor) }   // from a chat citation
             await observe()
+        }
+        .inspector(isPresented: $showChat) {
+            ChatPanel(scope: .lesson(lessonId), onCite: { c in
+                if c.lessonId == lessonId { controller.scrollTo(AppModel.anchor(for: c)) } else { model.openCitation(c) }
+            }, compact: true)
+            .inspectorColumnWidth(min: 300, ideal: 360, max: 520)
         }
         .sheet(item: $sheet) { which in sheetView(which).environment(model).environment(\.strings, s)
             .environment(\.layoutDirection, s.language.isRightToLeft ? .rightToLeft : .leftToRight) }
@@ -96,6 +104,8 @@ struct LessonReaderView: View {
             Button { sheet = .versions } label: { Label(s("reader.versions", s.number(r.versionCount)), systemImage: "clock.arrow.circlepath") }
             Button { exportPDF(r) } label: { Image(systemName: exporting ? "hourglass" : "square.and.arrow.up") }
                 .disabled(exporting || r.version == nil).accessibilityLabel(s("reader.exportPDF"))
+            Button { showChat.toggle() } label: { Image(systemName: "bubble.left.and.text.bubble.right.fill") }
+                .help(s("chat.ask.lesson")).accessibilityLabel(s("chat.ask"))
         }
         .buttonStyle(.borderless)
         .padding(.horizontal, Metrics.l).padding(.vertical, Metrics.s)

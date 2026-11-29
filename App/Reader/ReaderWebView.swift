@@ -6,10 +6,22 @@ import WebKit
 @MainActor @Observable
 final class ReaderController {
     weak var webView: WKWebView?
+    private var loaded = false
+    private var pendingAnchor: String?
 
     func scrollTo(_ elementId: String) {
         let arg = Self.jsString(elementId)
         webView?.evaluateJavaScript("window.neurovaScrollTo(\(arg))")
+    }
+
+    /// Scrolls once the page has finished loading (e.g. arriving from a chat citation).
+    func scrollWhenReady(_ elementId: String) {
+        if loaded { scrollTo(elementId) } else { pendingAnchor = elementId }
+    }
+
+    func pageLoaded() {
+        loaded = true
+        if let anchor = pendingAnchor { pendingAnchor = nil; scrollTo(anchor) }
     }
 
     func find(_ term: String) async -> Int {
@@ -39,7 +51,7 @@ struct ReaderWebView: NSViewRepresentable {
         case editNote(id: String), enrichment(id: String)
     }
 
-    func makeCoordinator() -> Coordinator { Coordinator(onAction: onAction) }
+    func makeCoordinator() -> Coordinator { Coordinator(onAction: onAction, controller: controller) }
 
     func makeNSView(context: Context) -> WKWebView {
         let config = WKWebViewConfiguration()
@@ -73,7 +85,10 @@ struct ReaderWebView: NSViewRepresentable {
         var onAction: (ReaderAction) -> Void
         var lastHTML = ""
         var pendingScroll: Double?
-        init(onAction: @escaping (ReaderAction) -> Void) { self.onAction = onAction }
+        weak var controller: ReaderController?
+        init(onAction: @escaping (ReaderAction) -> Void, controller: ReaderController) {
+            self.onAction = onAction; self.controller = controller
+        }
 
         func load(_ html: String, in view: WKWebView) {
             lastHTML = html
@@ -89,6 +104,10 @@ struct ReaderWebView: NSViewRepresentable {
             if let y = pendingScroll {
                 webView.evaluateJavaScript("window.scrollTo(0, \(y))")
                 pendingScroll = nil
+            }
+            // KaTeX layout settles right after load; scroll to a requested block after that.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
+                MainActor.assumeIsolated { self?.controller?.pageLoaded() }
             }
         }
 

@@ -34,7 +34,6 @@ extension AppModel {
             await self?.strings.language == .persian ? "Persian (conversational, short)" : "English (short)"
         })
         pipeline = p
-        Task { await p.start() }
         inboxTask = Task { [weak self] in
             do {
                 for try await rows in ImportRepository(database).observeInbox() { self?.inbox = rows }

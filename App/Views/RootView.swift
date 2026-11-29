@@ -1,3 +1,4 @@
+import NeurovaDomain
 import NeurovaStore
 import SwiftUI
 
@@ -23,6 +24,7 @@ struct RootView: View {
                         switch model.route {
                         case .dashboard: DashboardView()
                         case .inbox: InboxView()
+                        case .cortana: CortanaView()
                         case .review(let id): ReviewView(importId: id).id(id)
                         case .campus(let id): CampusView(campusId: id).id(id)
                         case .trash: TrashView()
@@ -51,6 +53,11 @@ struct RootView: View {
                 Button(s("common.cancel"), role: .cancel) { model.pendingTrash = nil }
             } message: { pending in
                 Text(model.trashMessage(pending))
+            }
+            .sheet(item: Binding(get: { model.presentedReport.map(IdentifiedReport.init) },
+                                 set: { if $0 == nil { model.presentedReport = nil } })) { item in
+                ShiftReportSheet(report: item.report).environment(model).environment(\.strings, s)
+                    .environment(\.layoutDirection, s.language.isRightToLeft ? .rightToLeft : .leftToRight)
             }
             .alert(model.alertMessage ?? "",
                    isPresented: Binding(get: { model.alertMessage != nil }, set: { if !$0 { model.alertMessage = nil } })) {
@@ -84,6 +91,17 @@ struct Sidebar: View {
                 .accessibilityLabel(s("nav.inbox"))
                 .accessibilityValue(s.number(model.inboxAttentionCount))
                 .tag(Route.inbox)
+            Label {
+                HStack {
+                    Text(verbatim: "CORTANA").nFont(.headline).environment(\.layoutDirection, .leftToRight)
+                    Spacer()
+                    Circle().fill(model.isOnShift ? Palette.teal : Palette.textSecondary.opacity(0.4)).frame(width: 8, height: 8)
+                }
+            } icon: { Image(systemName: "brain.head.profile.fill").foregroundStyle(Palette.primary) }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: "CORTANA"))
+            .accessibilityValue(model.isOnShift ? s("shift.on") : s("shift.off"))
+            .tag(Route.cortana)
 
             Section {
                 ForEach(model.library.campuses) { node in
@@ -124,11 +142,26 @@ struct Sidebar: View {
             }
         }
         .listStyle(.sidebar)
+        .safeAreaInset(edge: .bottom) {
+            VStack(alignment: .leading, spacing: 6) {
+                ShiftStatusLine()
+                ShiftButton(compact: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(Metrics.m)
+            .background(.bar)
+        }
     }
 
     private func row(_ title: String, icon: String, color: Color) -> some View {
         Label { Text(title).nFont(.headline) } icon: { Image(systemName: icon).foregroundStyle(color) }
     }
+}
+
+/// Wraps a report so it can drive `.sheet(item:)`.
+struct IdentifiedReport: Identifiable {
+    let report: ShiftReport
+    var id: Date { report.endedAt }
 }
 
 /// "Created by Amir Rezvani ❤️" — shown on every main screen.
