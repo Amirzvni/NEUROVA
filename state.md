@@ -7,7 +7,7 @@ NEUROVA is a native macOS learning companion. CORTANA is the AI study assistant 
 The core loop is: handwritten Freeform notes → import → accurate, reviewed, structured lessons → reading, chat, flashcards, quizzes, and exam preparation.
 
 ## Current phase
-**Phase 6 is complete.** Phase 7 (exam preparation) is next.
+**Phase 7 is complete.** Phase 8 (search & planning) is next.
 
 ## Overall completion
 | Phase | Name | Status |
@@ -19,7 +19,7 @@ The core loop is: handwritten Freeform notes → import → accurate, reviewed, 
 | 4 | Lesson generation & reader | ✅ Done 2026-11-28 |
 | 5 | CORTANA agent, shifts & chat | ✅ Done 2026-11-29 |
 | 6 | Learning system (cards, quizzes, FSRS) | ✅ Done 2026-11-29 |
-| 7 | Exam preparation | ⚪ Not started |
+| 7 | Exam preparation | ✅ Done 2026-11-29 |
 | 8 | Search & planning | ⚪ Not started |
 | 9 | Reliability, security & release | ⚪ Not started |
 
@@ -215,6 +215,12 @@ Change from the brief: the Claude Code process layer (`ClaudeEngine`) moves here
 2. Topic priority uses actual weak-topic data, and the reasons are shown.
 3. Practice exams are labeled as practice. The app makes no claims about real exam questions.
 
+**Verification (2026-11-29).** `swift test`: 211 tests pass. Driven live in the app (Persian UI, throwaway copy of the Phase 6 library with real reviews and quiz answers, real Claude Code `claude-opus-5-5`).
+- [x] 1. Scope: the "Prepare" sheet lists the subject's exams (Solar Hijri dates) and lessons (lessons without notes disabled); nothing is generated for lessons the student didn't pick. Three layers: `revisionQuotesLinesVerbatimAndKeepsLayersApart`. The model only references line keys; the app quotes each block's exact text and LaTeX with its source (layer 1); CORTANA's summary is separate, labeled, anchored to the topic's lines, and removed when it exceeds 35% of the quoted words (min 45) (layer 2); the student's notes on quoted lines are attached verbatim (layer 3); enrichment is never offered as material. Unknown and repeated keys and empty topics are dropped and counted. Each rebuild is a new immutable version, and a failed rebuild never hides the last good guide (`regeneratingKeepsOldVersionsAndFailuresAreVisible`). Live: 12 topics, 178 of 245 lines quoted (73% coverage shown), 2 over-long summaries removed automatically; "Lesson 3" chips open the source block.
+- [x] 2. `ExamPriorities.rank` uses only card ratings and quiz answers on each topic's own lines, recency-weighted: weak (≥ 3 answers, weakness ≥ 0.35) > cards not reviewed yet > no practice at all > little data > going well. Every reason is shown in words ("Missed 3 of 4 lately", "1 flashcard not reviewed yet", …), in the side list and as a badge on each topic in the guide, which is ordered by priority. Tests: `everyReasonComesFromData`, `oldMistakesFadeAgainstRecentSuccess`, `prioritiesComeFromAnswersOnTheTopicsLines` (real review_log rows), `recommendationsFollowTheData`.
+- [x] 3. Practice exams use the quiz engine with `kind = practice_exam`, kept out of the plain quiz list. The prompt says "It is NOT the real exam … never claim or hint that a question will be on the exam". The quiz header always shows «Practice exam from your notes. Not the real exam», and the prep screen carries a disclaimer. Test: `practiceExamsAreLabeledAndFocusOnWeakTopics`. Live: a 20-question practice exam (12 MCQ / 4 TF / 4 short, 0 rejected) focused on the 5 priority topics; no question or explanation mentions the real exam; correct MCQ options spread over all positions.
+- Known gaps: PDF export of the revision guide uses the same exporter verified in Phase 4 but wasn't run by hand this phase. Weak-topic reasons appear after ≥ 3 answers on a topic's lines; the live session mostly showed "not practiced yet".
+
 ### Phase 8: Search & planning
 **Acceptance**
 1. Global FTS search covers every entity type, and Persian normalization is tested (ي/ی, ك/ک, ZWNJ, digits).
@@ -235,7 +241,7 @@ Change from the brief: the Claude Code process layer (`ClaudeEngine`) moves here
 - 2026-11-28: Phase 1. XcodeGen project and the NeurovaKit package (Domain, Store, ClaudeEngine) with 49 tests. GRDB migration v1, backups, and integrity checks. ClaudeEngine with process groups, stdin-only content, timeouts, cancellation, failure classification, and a tool policy check. Clay design system, blue "CORTANA" palette, original mascot (2D moods plus RealityKit 3D), app icon, and brand images. Dashboard, Settings, fa/en with RTL, and Vazirmatn. DMG build script.
 - 2026-11-28: Phase 2. Migration v2 (lesson, calendar_item). LibraryRepository with validated CRUD, ordering, two-step trash, cascade, restore-ancestors, and live snapshots. Sidebar learning spaces, campus page (term chips, subject cards), subject library (numbered lesson path, exam dates, countdowns), editor sheets, and Trash. Solar Hijri dates in Persian. Bidi-safe breadcrumbs. String parity check. `NEUROVA_DATA_ROOT` for safe testing.
 - 2026-11-28: Phase 3. Import Inbox (drop, file picker, paste, Open With), content-addressed read-only originals, ink detection and tiling for Freeform boards, exact and near-duplicate detection, a crash-safe task queue, routing and transcription through Claude vision with an independent math re-read, review flags, a side-by-side review screen with KaTeX, approve to lesson, and cleanup of temp images. Migration v3. Tested live on both real fixtures and an injection fixture.
-- 2026-11-28: Phase 4. Three-layer lesson model with source refs, a faithful v1 on approval, CORTANA composition with a strict validator (coverage, novelty, anchoring, cap), immutable versions and restore, notes, highlights and bookmarks, an offline WKWebView reader (KaTeX, Vazirmatn, bidi isolation, TOC, search, preferences, source view, edits), PDF export, and migration v4 with backfill. Live on the real board: formula rejoined from 3 tiles, 0 sources lost.
+- Phase 8: search and planning
 - 2026-11-29: Phase 5. ShiftManager owns the work loop (Start Shift briefing, End Shift with grace → cancel → abandon, manual pause/resume, fact-based reports), clean quit (process groups killed, shift closed), library lock, persistent memory with approval-only proposals from chat, per-scope persistent chat (lesson inspector, subject inspector, global) with verified citations and "outside your notes" labels, CORTANA persona (model-independent), task manager, migration v5. Live persona review against a fixed prompt set.
 
 - 2026-11-29: Phase 6. NeurovaLearning module (FSRS-6 port verified on 2,285 reference reviews, weak topics, streaks), migration v6, LearningRepository (append-only review log, replayable memory state, quizzes with one answer per question, activity events, fact-based progress), CORTANA card and quiz generation as crash-safe tasks with grounding validation, short-answer grading with self-grade fallback, review session, quiz session, card browser, subject Study section, dashboard "today" card.
@@ -299,6 +305,10 @@ Change from the brief: the Claude Code process layer (`ClaudeEngine`) moves here
 | D43 | Short answers: exact match locally, otherwise CORTANA grades (0 / 0.5 / 1, math must be equivalent); if she's unavailable, the student self-grades against the expected answer | Works offline and never blocks a quiz |
 | D44 | Deleting a card or quiz hides it; past reviews and answers stay and keep counting | Progress is built from what actually happened |
 | D45 | The app shuffles multiple-choice options | The model tends to put the correct answer first |
+| D46 | Revision guides reference lines by key; the app quotes the text verbatim | The lecture layer can't be reworded, even by accident |
+| D47 | Exam priorities are computed by the app from review_log and quiz_answer on each topic's lines, never by the model | "Uses actual weak-topic data"; deterministic and explainable |
+| D48 | Practice exams are quizzes with kind `practice_exam`, labeled on every screen, with prompt rules against real-exam claims | Honest framing; answers still feed progress and priorities |
+| D49 | Revision guides are immutable versions; a failed rebuild never replaces a good one | Versioning rule; nothing silently lost |
 
 ## Risks
 - **Handwriting accuracy** on messy Persian and math is the biggest product risk. It is mitigated by the second pass, review flags, and side-by-side review. The notebook fixture is a realistic hard case.
@@ -310,5 +320,5 @@ Change from the brief: the Claude Code process layer (`ClaudeEngine`) moves here
 - **Large Freeform boards** cost many requests (42 tiles plus about 24 math re-reads, about 15 minutes). The cost is shown before transcription starts.
 
 ## Next actions
-1. Phase 7: exam preparation: the student picks the lesson scope; a revision document that follows the three-layer and traceability rules; topic priority from real weak-topic data with reasons shown; practice exams clearly labeled as practice.
+1. Phase 8: search & planning: global FTS over every entity with Persian normalization (ي/ی, ك/ک, ZWNJ, digits), CORTANA query rewriting with plain FTS as fallback, a study planner that respects declared availability and deadlines, and Calendar/Reminders only with per-action approval.
 2. Manually check Return-to-send in the chat field (automation couldn't).

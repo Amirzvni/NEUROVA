@@ -4,7 +4,7 @@
 
 A personal, AI-powered university companion for macOS. NEUROVA turns handwritten Apple Pencil notes (Persian, English, math) into accurate, structured, readable lessons. Its built-in study assistant, **CORTANA**, runs on your own Claude Code installation.
 
-> Status: **Phase 6 complete.** CORTANA turns your notes into flashcards and practice quizzes, every item linked to the line it came from, scheduled with FSRS spaced repetition, and your progress comes only from what you actually study. Next: exam preparation. See [state.md](state.md).
+> Status: **Phase 7 complete.** Prepare for an exam: a revision guide that quotes your own notes, what to study first based on your real results, and practice exams that are clearly labeled as practice. Next: search and study planner. See [state.md](state.md).
 
 ## Install (DMG)
 1. Download `NEUROVA-<version>.dmg`, open it, and drag **NEUROVA** into **Applications**.
@@ -15,6 +15,7 @@ Requires macOS 15 or later, on Apple Silicon or Intel.
 
 ## Features
 Already working:
+- **Exam preparation**: pick the exam and its lessons. CORTANA organizes your notes into a revision guide that quotes your lines word for word (each linked to the lesson), adds short labeled summaries, and keeps your own notes. A "study first" list ranks topics by your actual card and quiz results, with the reason for each. Practice exams lean on your weak topics and are always marked as practice, not the real exam. Export the guide as PDF
 - **Flashcards and quizzes** from one lesson, several, or a whole subject. CORTANA writes them from your lecture notes only, and anything not backed by a line of your notes is rejected. Tap "See in notes" on any card or question
 - **Spaced repetition (FSRS-6)**, checked against the official reference implementation, with Again/Hard/Good/Easy and the next interval shown on each button. Just looking at a card never changes its schedule
 - **Practice quizzes**: multiple choice, true/false and short answers with instant feedback and a short explanation. CORTANA grades short answers (a wrong sign counts as wrong); if she is unavailable, you grade yourself against the expected answer
@@ -38,7 +39,7 @@ Already working:
 - Claude Code engine: detects whether it's installed and logged in, checks model availability, streams responses, enforces timeouts, supports cancellation, and runs with every tool disabled
 
 Planned:
-- Exam preparation, search and planner
+- Global search and a study planner
 
 ## Technology
 Swift 6 · SwiftUI · GRDB (SQLite) · RealityKit · PDFKit · Vision · Claude Code CLI. No other AI providers. Everything stays local.

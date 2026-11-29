@@ -47,7 +47,12 @@ Chat
 - `message(id, conversation_id, role[user|cortana], body, citations_json, model_id, created_at, status[complete|partial|failed])`
 
 Learning
-(Implemented in v6_learning.)
+Exam preparation (v7_exam_prep)
+- `exam_prep(id, subject_id, calendar_item_id?, title, lesson_ids_json, created_at, deleted_at)` and `exam_prep_doc(id, prep_id, task_id, status, doc_json, report_json, created_at)`: immutable revision guide versions. `quiz.kind` (`quiz` | `practice_exam`) and `quiz.exam_prep_id`.
+- A revision guide is built by a "revision" task: the model groups line keys into topics; the app quotes each block verbatim (layer 1), keeps CORTANA's short summary separate and capped (layer 2), and attaches the student's notes (layer 3).
+- Topic priority is computed on screen from review_log + quiz_answer on each topic's lines (`ExamPriorities`), with a reason per topic; recommendations (`ExamAdvice`) use the same data.
+
+Learning (implemented in v6_learning)
 - `card(id, subject_id, lesson_id, block_id, front, back, front_key, topic_id, origin, task_id, created_at, updated_at, suspended_at, deleted_at,` FSRS state: `state, step, stability, difficulty, due_at, last_review_at, reps, lapses)`. The FSRS columns are a cache: replaying `review_log` reproduces them exactly (fuzz is seeded by card id + rep count).
 - `review_log(id, card_id, rating[1-4], reviewed_at, state_before, state_after, stability_after, difficulty_after, due_after, duration_ms)`: append-only.
 - `quiz(id, subject_id, title, lesson_ids_json, status[generating|ready|failed], task_id, created_at, deleted_at)`, `quiz_question(id, quiz_id, ordinal, kind[mcq|true_false|short], prompt, options_json, answer_index, answer_bool, answer_text, explanation, lesson_id, block_id, topic_id)`
