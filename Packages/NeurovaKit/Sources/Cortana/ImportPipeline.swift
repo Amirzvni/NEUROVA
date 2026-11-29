@@ -120,7 +120,17 @@ public actor ImportPipeline {
             var lastKey: String?
             while true {
                 let done = try tasks.completedSteps(task.id)
-                guard let step = try plan(for: item.id, completed: done).first(where: { !done.contains($0.key) }) else { break }
+                let pending = try plan(for: item.id, completed: done).filter { !done.contains($0.key) }
+                guard let step = pending.first else { break }
+                // Per-tile work (read → math re-read → settle) runs for several tiles at once. Each step still
+                // commits on its own, so a crash or End Shift loses nothing and repeats nothing.
+                if step.segmentId != nil {
+                    if shouldStop() || Task.isCancelled { try? tasks.update(task.id, status: .pending, now: clock()); return }
+                    switch try await runTileChains(pending, task: task, importId: item.id, shouldStop: shouldStop) {
+                    case .proceed: lastKey = nil; continue
+                    case .yield: return
+                    }
+                }
                 guard step.key != lastKey else { throw ImportError.unreadable("step \(step.key) did not complete") }
                 lastKey = step.key
                 // End Shift / pause: stop between steps. Completed steps are committed, so nothing is lost or repeated.
@@ -140,7 +150,68 @@ public actor ImportPipeline {
         }
     }
 
+    /// How many tiles CORTANA reads at the same time (separate `claude` processes).
+    static let tileParallelism = 4
+
+    /// Runs the pending per-tile steps: up to `tileParallelism` tiles at once, each tile's steps in order.
+    /// Returns `.yield` if any chain had to wait (AI unavailable, budget, End Shift); errors are rethrown.
+    func runTileChains(_ pending: [Step], task: AgentTask, importId: String,
+                       shouldStop: @escaping @Sendable () -> Bool) async throws -> Outcome {
+        var order: [String] = []
+        var chains: [String: [Step]] = [:]
+        for step in pending {
+            guard let seg = step.segmentId else { continue }
+            if chains[seg] == nil { order.append(seg) }
+            chains[seg, default: []].append(step)
+        }
+        let all = order.compactMap { chains[$0] }
+        let (yielded, failure) = await withTaskGroup(of: Result<Outcome, any Error>.self,
+                                                     returning: (Bool, (any Error)?).self) { group in
+            var queue = all[...]
+            var yielded = false
+            var failure: (any Error)?
+            func startNext() {
+                guard !yielded, failure == nil, let chain = queue.popFirst() else { return }
+                group.addTask {
+                    do { return .success(try await self.runChain(chain, task: task, importId: importId, shouldStop: shouldStop)) }
+                    catch { return .failure(error) }
+                }
+            }
+            for _ in 0..<Self.tileParallelism { startNext() }
+            for await result in group {
+                switch result {
+                case .success(.yield): yielded = true
+                case .failure(let e): failure = failure ?? e
+                case .success(.proceed): break
+                }
+                startNext()
+            }
+            return (yielded, failure)
+        }
+        if let failure { throw failure }
+        return yielded ? .yield : .proceed
+    }
+
+    private func runChain(_ chain: [Step], task: AgentTask, importId: String,
+                          shouldStop: @escaping @Sendable () -> Bool) async throws -> Outcome {
+        for step in chain {
+            if shouldStop() || Task.isCancelled { try? tasks.update(task.id, status: .pending, now: clock()); return .yield }
+            if let b = stepBudget { if b <= 0 { try? tasks.update(task.id, status: .pending, now: clock()); return .yield }; stepBudget = b - 1 }
+            guard try await execute(step, task: task, importId: importId) == .proceed else { return .yield }
+            guard try tasks.completedSteps(task.id).contains(step.key) else {
+                throw ImportError.unreadable("step \(step.key) did not complete")
+            }
+        }
+        return .proceed
+    }
+
     struct Step: Equatable { var key: String; var kind: Kind
+        var segmentId: String? {
+            switch kind {
+            case .transcribe(let s), .verify(let s), .settle(let s): s
+            default: nil
+            }
+        }
         enum Kind: Equatable { case ingest, duplicateGate, route, destinationGate, transcribe(String), verify(String), settle(String), finalize }
     }
 

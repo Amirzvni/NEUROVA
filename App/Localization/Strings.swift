@@ -77,5 +77,5 @@ struct Strings: Sendable {
 }
 
 extension EnvironmentValues {
-    @Entry var strings = Strings(language: .english)
+    @Entry var strings = Strings(language: .persian)
 }

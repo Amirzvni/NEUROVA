@@ -6,6 +6,28 @@ struct RootView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.strings) private var s
 
+    private var detailContent: some View {
+        VStack(spacing: 0) {
+            Group {
+                switch model.route {
+                case .dashboard: DashboardView()
+                case .inbox: InboxView()
+                case .cortana: CortanaView()
+                case .search: SearchView()
+                case .planner: PlannerView()
+                case .review(let id): ReviewView(importId: id).id(id)
+                case .campus(let id): CampusView(campusId: id).id(id)
+                case .examPrep(let id): ExamPrepView(prepId: id).id(id)
+                case .trash: TrashView()
+                case .settings: SettingsView()
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            SignatureFooter()
+        }
+        .background(Palette.background)
+    }
+
     var body: some View {
         @Bindable var model = model
         switch model.phase {
@@ -19,25 +41,15 @@ struct RootView: View {
                 Sidebar()
                     .navigationSplitViewColumnWidth(min: 220, ideal: 250, max: 320)
             } detail: {
-                VStack(spacing: 0) {
-                    Group {
-                        switch model.route {
-                        case .dashboard: DashboardView()
-                        case .inbox: InboxView()
-                        case .cortana: CortanaView()
-                        case .search: SearchView()
-                        case .planner: PlannerView()
-                        case .review(let id): ReviewView(importId: id).id(id)
-                        case .campus(let id): CampusView(campusId: id).id(id)
-                        case .examPrep(let id): ExamPrepView(prepId: id).id(id)
-                        case .trash: TrashView()
-                        case .settings: SettingsView()
-                        }
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    SignatureFooter()
+                // The detail column's minimum size must never depend on the screen inside it. When it did, a lesson
+                // switching from its empty state to the reader (when an import landed) changed the column's min width
+                // during a constraints pass, and AppKit aborted (`_postWindowNeedsUpdateConstraints` from
+                // `SplitViewChildController.didUpdateMinSize`). GeometryReader has no intrinsic minimum, so the column's
+                // limits are exactly the fixed frame below.
+                GeometryReader { geo in
+                    detailContent.frame(width: geo.size.width, height: geo.size.height)
                 }
-                .background(Palette.background)
+                .frame(minWidth: 680, minHeight: 480)
             }
             .sheet(item: $model.editor) { route in
                 EditorSheet(route: route)

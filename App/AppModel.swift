@@ -28,7 +28,8 @@ final class AppModel {
     private(set) var database: AppDatabase?
     let paths: AppPaths?
 
-    var language: AppLanguage = .system { didSet { persist(.language, language) } }
+    /// Persian by default (user request); "System" is still available in Settings.
+    var language: AppLanguage = .persian { didSet { persist(.language, language) } }
     var appearance: AppAppearance = .system { didSet { persist(.appearance, appearance) } }
     private(set) var selectedModel = ModelCatalog.preferredDefault
     private(set) var modelValidations: [String: ModelValidation] = [:]
@@ -128,7 +129,7 @@ final class AppModel {
         loadingSettings = true
         defer { loadingSettings = false }
         let repo = SettingsRepository(db)
-        language = (try? repo.value(.language, as: AppLanguage.self)) ?? .system
+        language = (try? repo.value(.language, as: AppLanguage.self)) ?? .persian
         appearance = (try? repo.value(.appearance, as: AppAppearance.self)) ?? .system
         selectedModel = (try? repo.value(.selectedModel, as: String.self)) ?? ModelCatalog.preferredDefault
         modelValidations = (try? repo.value(.modelValidations, as: [String: ModelValidation].self)) ?? [:]

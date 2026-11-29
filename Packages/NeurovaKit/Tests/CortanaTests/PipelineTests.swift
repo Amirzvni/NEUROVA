@@ -29,6 +29,10 @@ final class FakeAI: StructuredAI {
         var hangOnCall: [String: Int] = [:]
         /// "tile N of M" markers of every transcribe call, in order.
         var transcribedTiles: [String] = []
+        /// Concurrency tracking: calls currently running, the most at once, and an artificial delay per call.
+        var inFlight = 0
+        var maxInFlight = 0
+        var delay: Duration = .zero
     }
     let state = Mutex(State())
     /// Parked continuations of hung calls (kept alive so they never resume).
@@ -50,6 +54,9 @@ final class FakeAI: StructuredAI {
             return (f, st, st.hangOnCall[kind] == st.calls[kind])
         }
         if hang { await withCheckedContinuation { c in parked.withLock { $0.append(c) } } }
+        let delay = state.withLock { st in st.inFlight += 1; st.maxInFlight = max(st.maxInFlight, st.inFlight); return st.delay }
+        if delay > .zero { try? await Task.sleep(for: delay) }
+        state.withLock { $0.inFlight -= 1 }
         if let failure { throw failure }
         if s.badJSON.contains(kind) { return (Data("{\"nope\":1}".utf8), model) }
         switch kind {
@@ -265,6 +272,21 @@ let twoBlocks = #"""
         #expect(blocks[0].text == "عنوانی که دانشجو اصلاح کرد")
         #expect(blocks[1].latex == "GDP = C + I + G + (X - M)")
         #expect(d.flags.contains { $0.blockId == "s0-b0" && $0.status == .accepted })
+    }
+
+    @Test func boardTilesAreReadInParallel() async throws {
+        let env = try Env()
+        env.ai.configure { $0.transcribeJSON = twoBlocks; $0.delay = .milliseconds(40) }
+        let item = try env.imports.enqueue(fileAt: try env.makeBoardPDF())
+        try env.imports.setDestination(item.id, env.newLesson())
+        await env.pipeline().runUntilIdle()
+        let d = try #require(try env.imports.detail(item.id))
+        #expect(d.segments.count > 4)
+        #expect(d.item.status == .approved, "status \(d.item.status) error \(d.item.error ?? "-")")
+        #expect(env.ai.calls("transcribe") == d.segments.count)          // every tile read exactly once
+        let peak = env.ai.state.withLock { $0.maxInFlight }
+        #expect(peak > 1 && peak <= ImportPipeline.tileParallelism)
+        #expect(d.segments.allSatisfy { !d.currentBlocks(for: $0.id).isEmpty })
     }
 
     @Test func agreeingReadingsProduceNoFlags() async throws {

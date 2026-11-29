@@ -247,7 +247,12 @@ private let fast = ShiftManager.Timing(grace: .seconds(2), killWait: .millisecon
 
         let first = ShiftManager(database: env.db, runner: env.pipeline(), timing: fast)
         _ = try await first.startShift()
-        #expect(await eventually(.seconds(20)) { env.ai.calls("transcribe") == 3 })
+        // Tiles run in parallel: the others finish while the 3rd hangs.
+        #expect(await eventually(.seconds(20)) {
+            guard let d = try? env.imports.detail(item.id), let t = d.item.taskId, d.segments.count > 3,
+                  let done = try? TaskRepository(env.db).completedSteps(t) else { return false }
+            return done.filter { $0.hasPrefix("settle:") }.count == d.segments.count - 1
+        })
         let taskId = try #require(try env.imports.item(item.id)?.taskId)
         #expect(status(env.db, taskId) == .inProgress)
         let stepsBefore = try TaskRepository(env.db).completedSteps(taskId)

@@ -254,6 +254,7 @@ Change from the brief: the Claude Code process layer (`ClaudeEngine`) moves here
 
 - 2026-11-29: Phase 6. NeurovaLearning module (FSRS-6 port verified on 2,285 reference reviews, weak topics, streaks), migration v6, LearningRepository (append-only review log, replayable memory state, quizzes with one answer per question, activity events, fact-based progress), CORTANA card and quiz generation as crash-safe tasks with grounding validation, short-answer grading with self-grade fallback, review session, quiz session, card browser, subject Study section, dashboard "today" card.
 - 2026-11-29: 0.8.2 testing fixes. No more verification questions (D55): transcription completes obvious words from context, a CORTANA settle pass decides every doubt from the image, and finished notes are filed into their lesson automatically; imports left waiting on old questions are handed back to CORTANA at launch (student decisions and edits kept). Crash after approving notes fixed (D56: the idle mascot animation ran SwiftUI layout every frame, ~30% CPU; now a Core Animation layer animation, 0% idle). The lesson chat panel is open by default. Live-tested: an injected truncated word was settled from the real image.
+- 2026-11-29: 0.8.3. Crash when an import landed in an open lesson fixed (D57), tiles read 4 at a time (D58), Persian by default (D59).
 
 ## Pending tasks
 - Phase 7: exam preparation
@@ -325,6 +326,9 @@ Change from the brief: the Claude Code process layer (`ClaudeEngine`) moves here
 | D54 | Related lessons come from shared distinctive words (tf-idf), and the words are shown | Explainable cross-lesson links without extra AI calls |
 | D55 | **User decision (2026-11-29): no verification questions.** CORTANA completes obviously truncated words from context, a "settle" pass decides every remaining doubt from the image (both math readings in front of her), and the notes are filed into the lesson automatically. Doubts stay recorded as settled flags with her decision. Supersedes D22 for new imports; the review screen remains only for imports whose destination vanished | The student found word-by-word questions (e.g. «ویژ» vs «ویژه») a waste of time; Claude can settle them from context |
 | D56 | Idle mascot animation runs as a Core Animation layer animation, not a repeat-forever SwiftUI animation | Per-frame SwiftUI updates re-ran window layout and the toolbar bridge every frame (~30% CPU), which crashed the window (`_postWindowNeedsUpdateConstraints`) |
+| D57 | The main (detail) column has a fixed minimum size; its content sits in a GeometryReader so screens can never change the split view's min size | A lesson switching from empty to the reader (when an import landed) changed the column's min width during a constraints pass and AppKit aborted |
+| D58 | Board tiles are processed 4 at a time (read → math re-read → settle per tile); every step still commits on its own | A 44-tile board took ~23 min one tile at a time |
+| D59 | Persian is the default UI language (user request); English and System remain in Settings | The student works in Persian |
 
 ## Risks
 - **Handwriting accuracy** on messy Persian and math is the biggest product risk. It is mitigated by the independent math re-read and the CORTANA settle pass (D55); every decision stays traceable (settled flags, source links, versions). The notebook fixture is a realistic hard case.
