@@ -67,7 +67,21 @@ final class Subprocess: Sendable {
         }
         // Writing to a closed pipe must return EPIPE, not kill the app.
         _ = fcntl(inP[1], F_SETNOSIGPIPE, 1)
+        liveGroups.withLock { _ = $0.insert(pid) }
         return Subprocess(pid: pid, stdin: inP[1], stdout: outP[0], stderr: errP[0])
+    }
+
+    /// Process groups of children not yet reaped, so the app can shut them down when it quits.
+    static let liveGroups = Mutex<Set<pid_t>>([])
+
+    /// Ends every live child process group now. Used on app quit: no `claude` process may outlive NEUROVA.
+    @discardableResult
+    static func terminateAll() -> Int {
+        let groups = liveGroups.withLock { $0 }
+        for pid in groups { kill(-pid, SIGTERM) }
+        if !groups.isEmpty { usleep(200_000) }
+        for pid in groups { kill(-pid, SIGKILL) }
+        return groups.count
     }
 
     var hasExited: Bool { exited.withLock { $0 } }
@@ -149,6 +163,7 @@ final class Subprocess: Sendable {
             }
         }
         exited.withLock { $0 = true }
+        Self.liveGroups.withLock { _ = $0.remove(pid) }
         // The group id cannot be reused while any member is alive, so this only reaches our orphans.
         kill(-pid, SIGKILL)
         return status

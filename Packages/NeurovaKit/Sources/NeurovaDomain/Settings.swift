@@ -43,6 +43,8 @@ public enum ModelCatalog {
 /// Typed setting keys stored in the `setting` table.
 public enum SettingKey: String, Sendable {
     case language, appearance, selectedModel, claudeBinaryOverride, modelValidations, lastBackupAt, readerPreferences
+    /// Start a CORTANA shift automatically when NEUROVA opens.
+    case autoStartShift
 }
 
 /// Cached result of a model availability probe.

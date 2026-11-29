@@ -26,7 +26,6 @@ public actor ImportPipeline {
 
     /// Testing hook: stop after this many steps, as if the app was killed.
     var stepBudget: Int?
-    private var loop: Task<Void, Never>?
 
     public init(database: AppDatabase, paths: AppPaths, ai: any StructuredAI,
                 modelProvider: @escaping ModelProvider, replyLanguage: @escaping @Sendable () async -> String = { "English" },
@@ -44,26 +43,10 @@ public actor ImportPipeline {
 
     // MARK: Lifecycle
 
-    /// Recovers interrupted work and keeps processing in the background.
-    public func start() {
-        guard loop == nil else { return }
-        _ = try? tasks.recoverInterrupted(now: clock())
-        loop = Task { [weak self] in
-            while !Task.isCancelled {
-                await self?.runUntilIdle()
-                try? await Task.sleep(for: .seconds(1.5))
-            }
-        }
-    }
-
-    public func stop() {
-        loop?.cancel()
-        loop = nil
-    }
-
     func setStepBudget(_ n: Int?) { stepBudget = n }
 
     /// Processes runnable tasks until none is left (or the step budget is used up).
+    /// Used by tests and tools; in the app the `ShiftManager` owns the work loop.
     public func runUntilIdle() async {
         while !Task.isCancelled, stepBudget.map({ $0 > 0 }) ?? true, let task = try? tasks.claimNext(now: clock()) {
             await run(task)
@@ -93,9 +76,16 @@ public actor ImportPipeline {
 
     enum Outcome { case proceed, yield }
 
-    func run(_ task: AgentTask) async {
+    public func run(_ task: AgentTask, shouldStop: @escaping @Sendable () -> Bool = { false }) async {
         if task.kind == "compose" { await runCompose(task); return }
-        guard task.kind == "import", let item = try? imports.itemForTask(task.id) else {
+        guard task.kind == "import" else {
+            // Never mark work we don't know how to do as completed.
+            try? tasks.update(task.id, status: .blocked, nextAction: NextAction.retryAfterError.rawValue,
+                              lastError: "unsupported task kind", now: clock())
+            return
+        }
+        guard let item = try? imports.itemForTask(task.id) else {
+            // The import itself is gone (discarded and removed): there is nothing left to do.
             try? tasks.update(task.id, status: .completed, now: clock())
             return
         }
@@ -108,6 +98,8 @@ public actor ImportPipeline {
                 guard let step = try plan(for: item.id, completed: done).first(where: { !done.contains($0.key) }) else { break }
                 guard step.key != lastKey else { throw ImportError.unreadable("step \(step.key) did not complete") }
                 lastKey = step.key
+                // End Shift / pause: stop between steps. Completed steps are committed, so nothing is lost or repeated.
+                if shouldStop() || Task.isCancelled { try? tasks.update(task.id, status: .pending, now: clock()); return }
                 if let b = stepBudget { if b <= 0 { try? tasks.update(task.id, status: .pending, now: clock()); return }; stepBudget = b - 1 }
                 switch try await execute(step, task: task, importId: item.id) {
                 case .proceed: continue

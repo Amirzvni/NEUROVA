@@ -113,12 +113,12 @@ public enum LessonHTML {
     static func enrichmentHTML(_ e: EnrichmentBlock, _ labels: ReaderLabels, inList: Bool = false) -> String {
         let tag = inList ? "li" : "div"
         let math = e.latex.map { "<div class=\"md\" data-tex=\"\(attr($0))\"></div>" } ?? ""
-        return "<\(tag) class=\"layer-enrichment\" data-enrichment=\"\(attr(e.id))\" dir=\"auto\"><span class=\"badge\" dir=\"ltr\">✦ \(escape(labels.cortana))</span> \(inline(e.text))\(math)</\(tag)>\n"
+        return "<\(tag) class=\"layer-enrichment\" id=\"e-\(attr(e.id))\" data-enrichment=\"\(attr(e.id))\" dir=\"auto\"><span class=\"badge\" dir=\"ltr\">✦ \(escape(labels.cortana))</span> \(inline(e.text))\(math)</\(tag)>\n"
     }
 
     static func noteHTML(_ n: ReaderNote, _ labels: ReaderLabels, inList: Bool = false) -> String {
         let tag = inList ? "li" : "div"
-        return "<\(tag) class=\"layer-note\" data-note=\"\(attr(n.id))\" dir=\"auto\"><span class=\"badge\">\(escape(labels.yourNote))</span> \(inline(n.body))</\(tag)>\n"
+        return "<\(tag) class=\"layer-note\" id=\"n-\(attr(n.id))\" data-note=\"\(attr(n.id))\" dir=\"auto\"><span class=\"badge\">\(escape(labels.yourNote))</span> \(inline(n.body))</\(tag)>\n"
     }
 
     /// Markdown-style pipe tables ("| a | b |" lines) → HTML table.

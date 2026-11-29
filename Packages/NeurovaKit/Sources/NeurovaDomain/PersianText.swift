@@ -25,6 +25,17 @@ public enum PersianText {
         return folded.split(whereSeparator: \.isWhitespace).joined(separator: " ")
     }
 
+    /// Normalization for text that is stored: Arabic ي/ك become Persian ی/ک. ZWNJ and digits are kept as written.
+    public static func normalize(_ s: String) -> String {
+        String(String.UnicodeScalarView(s.unicodeScalars.map { scalar in
+            switch scalar.value {
+            case 0x064A, 0x0649: Unicode.Scalar(0x06CC)!
+            case 0x0643: Unicode.Scalar(0x06A9)!
+            default: scalar
+            }
+        }))
+    }
+
     /// Converts Latin digits to Persian digits for display in Persian UI.
     public static func persianDigits(_ s: String) -> String {
         String(String.UnicodeScalarView(s.unicodeScalars.map { scalar in

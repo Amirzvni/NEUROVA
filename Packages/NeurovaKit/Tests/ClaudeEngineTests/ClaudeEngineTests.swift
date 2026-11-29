@@ -110,6 +110,24 @@ private func failure(of engine: ClaudeEngine, _ request: ClaudeRequest) async ->
         #expect(kill(childPID, 0) != 0, "grandchild survived cancellation")
     }
 
+    /// The registry the app uses on quit tracks a running process group and forgets it once reaped.
+    @Test func liveProcessGroupsAreTrackedForQuit() async throws {
+        let (engine, dir) = try FakeClaude.make(mode: "children")
+        let task = Task { try await engine.complete(FakeClaude.request(dir)) }
+        let pidFile = dir.appendingPathComponent("child.pid")
+        for _ in 0..<50 where !FileManager.default.fileExists(atPath: pidFile.path) {
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        let childPID = try #require(Int32(String(contentsOf: pidFile, encoding: .utf8)
+            .trimmingCharacters(in: .whitespacesAndNewlines)))
+        let group = getpgid(childPID)
+        #expect(group > 0)
+        #expect(Subprocess.liveGroups.withLock { $0.contains(group) })
+        task.cancel()
+        _ = await task.result
+        #expect(!Subprocess.liveGroups.withLock { $0.contains(group) })
+    }
+
     @Test func notLoggedInIsClassified() async throws {
         let (engine, dir) = try FakeClaude.make(mode: "notloggedin")
         #expect(await failure(of: engine, FakeClaude.request(dir)) == .notLoggedIn)

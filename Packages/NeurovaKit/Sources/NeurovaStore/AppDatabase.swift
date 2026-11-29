@@ -328,6 +328,50 @@ public final class AppDatabase: Sendable {
                 try db.execute(sql: "UPDATE lesson SET current_version_id = ? WHERE id = ?", arguments: [versionId, lessonId])
             }
         }
+        m.registerMigration("v5_agent_chat") { db in
+            try db.create(table: "shift") { t in
+                t.primaryKey("id", .text)
+                t.column("started_at", .datetime).notNull()
+                t.column("ended_at", .datetime)
+                t.column("status", .text).notNull()
+                t.column("report_json", .text)
+            }
+            try db.create(table: "agent_memory") { t in
+                t.primaryKey("id", .text)
+                t.column("kind", .text).notNull()
+                t.column("content", .text).notNull()
+                t.column("source", .text).notNull()
+                t.column("subject_id", .text).indexed().references("subject", onDelete: .cascade)
+                t.column("created_at", .datetime).notNull()
+                t.column("updated_at", .datetime).notNull()
+            }
+            try db.create(table: "chat_thread") { t in
+                t.primaryKey("id", .text)
+                t.column("scope", .text).notNull()
+                t.column("lesson_id", .text).indexed().references("lesson", onDelete: .cascade)
+                t.column("subject_id", .text).indexed().references("subject", onDelete: .cascade)
+                t.column("created_at", .datetime).notNull()
+                t.column("updated_at", .datetime).notNull()
+                t.column("archived_at", .datetime)
+            }
+            // One live conversation per lesson / subject / global; older ones are archived, never deleted.
+            try db.execute(sql: """
+                CREATE UNIQUE INDEX chat_thread_live ON chat_thread(scope, COALESCE(lesson_id, subject_id, ''))
+                WHERE archived_at IS NULL
+                """)
+            try db.create(table: "chat_message") { t in
+                t.primaryKey("id", .text)
+                t.column("thread_id", .text).notNull().indexed().references("chat_thread", onDelete: .cascade)
+                t.column("role", .text).notNull()
+                t.column("text", .text).notNull()
+                t.column("segments_json", .text).notNull().defaults(to: "[]")
+                t.column("proposals_json", .text).notNull().defaults(to: "[]")
+                t.column("status", .text).notNull()
+                t.column("error", .text)
+                t.column("model", .text)
+                t.column("created_at", .datetime).notNull()
+            }
+        }
         return m
     }
 }

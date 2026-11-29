@@ -23,8 +23,14 @@ final class FakeAI: StructuredAI {
         var verifyReadings: [String: String] = [:]
         var badJSON: Set<String> = []
         var composeJSON: String?
+        /// Hang forever (ignoring cancellation, like a stuck process) on this call number of a kind, e.g. ["transcribe": 2].
+        var hangOnCall: [String: Int] = [:]
+        /// "tile N of M" markers of every transcribe call, in order.
+        var transcribedTiles: [String] = []
     }
     let state = Mutex(State())
+    /// Parked continuations of hung calls (kept alive so they never resume).
+    let parked = Mutex<[CheckedContinuation<Void, Never>]>([])
 
     func calls(_ kind: String) -> Int { state.withLock { $0.calls[kind] ?? 0 } }
     func configure(_ f: (inout State) -> Void) { state.withLock { f(&$0) } }
@@ -33,12 +39,15 @@ final class FakeAI: StructuredAI {
                     workingDirectory: URL, timeout: TimeInterval) async throws -> (json: Data, model: String?) {
         let kind = system == Prompts.routeSystem ? "route" : system == Prompts.transcribeSystem ? "transcribe"
             : system == Prompts.composeSystem ? "compose" : "verify"
-        let (failure, s): (ClaudeFailure?, State) = state.withLock { st in
+        let text = content.compactMap { if case .text(let t) = $0 { t } else { nil } }.joined()
+        let (failure, s, hang): (ClaudeFailure?, State, Bool) = state.withLock { st in
             st.calls[kind, default: 0] += 1
             st.lastContent[kind] = content
+            if kind == "transcribe" { st.transcribedTiles.append(text.firstMatch(of: /tile \d+ of \d+/).map { String($0.0) } ?? "single") }
             let f = st.failures[kind]?.isEmpty == false ? st.failures[kind]!.removeFirst() : nil
-            return (f, st)
+            return (f, st, st.hangOnCall[kind] == st.calls[kind])
         }
+        if hang { await withCheckedContinuation { c in parked.withLock { $0.append(c) } } }
         if let failure { throw failure }
         if s.badJSON.contains(kind) { return (Data("{\"nope\":1}".utf8), model) }
         switch kind {

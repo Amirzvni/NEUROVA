@@ -72,12 +72,14 @@ public struct TaskRepository: Sendable {
     }
 
     /// Takes the next runnable task (pending, not delayed) and marks it in progress.
-    public func claimNext(now: Date = .now) throws -> AgentTask? {
+    /// `excluding`: tasks whose earlier run is still alive in this process (abandoned after a forced stop).
+    public func claimNext(now: Date = .now, excluding: Set<String> = []) throws -> AgentTask? {
         try db.writer.write { db in
+            let skip = excluding.isEmpty ? "" : " AND id NOT IN (\(databaseQuestionMarks(count: excluding.count)))"
             guard let row = try Row.fetchOne(db, sql: """
-                SELECT * FROM agent_task WHERE status = 'pending' AND (not_before IS NULL OR not_before <= ?)
+                SELECT * FROM agent_task WHERE status = 'pending' AND (not_before IS NULL OR not_before <= ?)\(skip)
                 ORDER BY priority DESC, created_at LIMIT 1
-                """, arguments: [now]) else { return nil }
+                """, arguments: StatementArguments([now] as [(any DatabaseValueConvertible)?]) + StatementArguments(Array(excluding))) else { return nil }
             var task = AgentTask(row: row)
             try db.execute(sql: "UPDATE agent_task SET status = 'in_progress', updated_at = ? WHERE id = ?", arguments: [now, task.id])
             task.status = .inProgress

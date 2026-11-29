@@ -12,6 +12,10 @@ public struct ClaudeEngine: Sendable {
     /// How long a process may linger after emitting its final result.
     let postResultGrace: TimeInterval
 
+    /// Stops every running `claude` process this app started (whole process groups). For app quit.
+    @discardableResult
+    public static func terminateAllRunning() -> Int { Subprocess.terminateAll() }
+
     public init(executable: URL, environmentOverrides: [String: String] = [:],
                 terminationGrace: TimeInterval = 5, postResultGrace: TimeInterval = 10) {
         self.executable = executable
