@@ -64,6 +64,7 @@ Data flows one way: views → view models → services (actors) → store. Servi
 - No credentials, personal notes, emails, or document content in logs. Use `os.Logger` with `privacy: .private`.
 - Destructive actions (delete campus/subject/lesson/version) need explicit confirmation and go to a recoverable trash first.
 - No network calls from the app other than what the `claude` CLI does. Reader HTML has a strict CSP, no remote loads.
+- Calendar/Reminders: write only through `CalendarExporter.export(ExportApproval)`; only `ExportApprovalSheet` creates an approval, after the student confirms that exact item. Events use write-only access. Never read the user's calendar.
 
 ## Reliability rules
 - Originals are written once (atomic write, then made read-only) and never modified.

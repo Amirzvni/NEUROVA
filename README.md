@@ -4,7 +4,7 @@
 
 A personal, AI-powered university companion for macOS. NEUROVA turns handwritten Apple Pencil notes (Persian, English, math) into accurate, structured, readable lessons. Its built-in study assistant, **CORTANA**, runs on your own Claude Code installation.
 
-> Status: **Phase 7 complete.** Prepare for an exam: a revision guide that quotes your own notes, what to study first based on your real results, and practice exams that are clearly labeled as practice. Next: search and study planner. See [state.md](state.md).
+> Status: **Phase 8 complete.** Search everything (Persian spelling variants and digits match either way), ask CORTANA to search by meaning, see related lessons, and plan your study around the time you really have. Calendar and Reminders only get the items you approve. Next: final reliability, security and release work. See [state.md](state.md).
 
 ## Install (DMG)
 1. Download `NEUROVA-<version>.dmg`, open it, and drag **NEUROVA** into **Applications**.
@@ -15,6 +15,8 @@ Requires macOS 15 or later, on Apple Silicon or Intel.
 
 ## Features
 Already working:
+- **Search everything** (⌘K): lessons, lecture lines, your notes, flashcards, quizzes, chats, memory, dates and imports. «ي/ی», «ك/ک», half-spaces and Persian/English digits all match. "Ask CORTANA" turns a question into the right keywords in Persian and English; plain search always works offline. Each lesson shows related lessons and the words they share
+- **Study planner**: tell NEUROVA how many minutes you have on each weekday. It plans card reviews, exam preparation (with a practice exam the day before), assignments by their due dates and unread lessons, never fills a day beyond your time, and warns when something won't fit. Move, shorten, finish or remove anything. Exams, assignments and sessions go to Calendar or Reminders only when you confirm each one
 - **Exam preparation**: pick the exam and its lessons. CORTANA organizes your notes into a revision guide that quotes your lines word for word (each linked to the lesson), adds short labeled summaries, and keeps your own notes. A "study first" list ranks topics by your actual card and quiz results, with the reason for each. Practice exams lean on your weak topics and are always marked as practice, not the real exam. Export the guide as PDF
 - **Flashcards and quizzes** from one lesson, several, or a whole subject. CORTANA writes them from your lecture notes only, and anything not backed by a line of your notes is rejected. Tap "See in notes" on any card or question
 - **Spaced repetition (FSRS-6)**, checked against the official reference implementation, with Again/Hard/Good/Easy and the next interval shown on each button. Just looking at a card never changes its schedule
@@ -39,7 +41,7 @@ Already working:
 - Claude Code engine: detects whether it's installed and logged in, checks model availability, streams responses, enforces timeouts, supports cancellation, and runs with every tool disabled
 
 Planned:
-- Global search and a study planner
+- Final polish: reliability drills, security review, performance and accessibility
 
 ## Technology
 Swift 6 · SwiftUI · GRDB (SQLite) · RealityKit · PDFKit · Vision · Claude Code CLI. No other AI providers. Everything stays local.

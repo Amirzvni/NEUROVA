@@ -47,6 +47,12 @@ Chat
 - `message(id, conversation_id, role[user|cortana], body, citations_json, model_id, created_at, status[complete|partial|failed])`
 
 Learning
+Search & planning (v8_search_planner)
+- `search_index`: FTS5 (unicode61, diacritics removed) over every entity kind, derived from the source tables and rebuilt in the background a moment after they change. Normalized text (`PersianText.searchKey`, plus a ZWNJ-joined variant) is indexed; the original text is kept for snippets. Trashed material is never indexed.
+- Natural-language search: `SearchRewriter` (Cortana) turns the question into keyword phrases and filters (question + subject names only); the app runs them as an FTS OR-query. Related lessons: tf-idf over lecture lines.
+- `availability(weekday, minutes)`; `calendar_item` gains `estimate_minutes`, `completed_at`, `external_ref`; `study_plan` / `study_plan_item` (day keys, deadline_day, done_at, external_ref). `StudyPlanner` is deterministic: capacity per day, deadlines, reviews first, shortfalls reported. Old plans are archived.
+- Calendar/Reminders: `CalendarExporter.export(ExportApproval)` is the only path; the app's `ExportApprovalSheet` creates approvals; EventKit with write-only event access.
+
 Exam preparation (v7_exam_prep)
 - `exam_prep(id, subject_id, calendar_item_id?, title, lesson_ids_json, created_at, deleted_at)` and `exam_prep_doc(id, prep_id, task_id, status, doc_json, report_json, created_at)`: immutable revision guide versions. `quiz.kind` (`quiz` | `practice_exam`) and `quiz.exam_prep_id`.
 - A revision guide is built by a "revision" task: the model groups line keys into topics; the app quotes each block verbatim (layer 1), keeps CORTANA's short summary separate and capped (layer 2), and attaches the student's notes (layer 3).

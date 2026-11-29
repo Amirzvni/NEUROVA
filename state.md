@@ -7,7 +7,7 @@ NEUROVA is a native macOS learning companion. CORTANA is the AI study assistant 
 The core loop is: handwritten Freeform notes → import → accurate, reviewed, structured lessons → reading, chat, flashcards, quizzes, and exam preparation.
 
 ## Current phase
-**Phase 7 is complete.** Phase 8 (search & planning) is next.
+**Phase 8 is complete.** Phase 9 (reliability, security & release) is next.
 
 ## Overall completion
 | Phase | Name | Status |
@@ -20,7 +20,7 @@ The core loop is: handwritten Freeform notes → import → accurate, reviewed, 
 | 5 | CORTANA agent, shifts & chat | ✅ Done 2026-11-29 |
 | 6 | Learning system (cards, quizzes, FSRS) | ✅ Done 2026-11-29 |
 | 7 | Exam preparation | ✅ Done 2026-11-29 |
-| 8 | Search & planning | ⚪ Not started |
+| 8 | Search & planning | ✅ Done 2026-11-29 |
 | 9 | Reliability, security & release | ⚪ Not started |
 
 ## Environment (verified 2026-11-28)
@@ -228,12 +228,20 @@ Change from the brief: the Claude Code process layer (`ClaudeEngine`) moves here
 3. The study planner respects the declared availability and deadlines, and plans can be adjusted.
 4. Nothing is written to Calendar or Reminders without explicit per-action approval (EventKit).
 
+**Verification (2026-11-29).** `swift test`: 226 tests pass. Driven live in the app (Persian UI, throwaway copy of the Phase 7 library, real Claude Code for "Ask CORTANA").
+- [x] 1. FTS5 `search_index` over all 14 entity kinds (campus, term, subject, lesson, lecture line, CORTANA note, personal note, flashcard, quiz question, chat message, memory, exam/assignment, import, exam prep): `everyEntityTypeIsSearchable`. Normalization shared by indexing and querying (`persianNormalization`): ك↔ک, ي↔ی, Persian/Arabic-Indic/Latin digits, ZWNJ typed / as space / omitted (the index also stores the ZWNJ-joined form), prefixes, case, LaTeX. FTS syntax in queries is neutralized. Trashed material isn't found; the index rebuilds in the background ~1.5 s after any source table changes. Live: «نرخ بهره» found lecture lines and a quiz question with matches highlighted in the original text.
+- [x] 2. "Ask CORTANA" (`SearchRewriter`): she sees only the question and subject names (no note content), returns keywords/alternatives/kinds/subject; the app validates (unknown subject and kinds dropped, extra fields rejected) and runs an ordinary FTS query (OR of phrases). Plain search is instant and never calls the AI; if the rewrite fails, plain results stay with a message. Tests: `rewriteBecomesAValidatedFullTextQuery`, `badRewritesAreRejectedOrCleaned`. Live: «کی آمار اشتغال آمریکا میاد بیرون؟» → «آمار اشتغال، نرخ بیکاری، NFP، nonfarm payrolls, BLS, jobs report…» → the NFP cards, quiz question and lecture lines.
+- [x] 3. `StudyPlanner` (deterministic, local): declared minutes per weekday (days at 0 stay empty; never assumes daily study), reviews first, exams earliest-deadline-first spread in 30-min chunks before the exam day with a practice exam on the last free day, assignments finished by their due day, unread lessons with leftover time, and an explicit shortfall when time doesn't fit. Tests check every day ≤ capacity and every deadline item before its deadline (`respectsAvailabilityAndDeadlines`, `reportsWhatDoesNotFit`, `noAvailabilityMeansNoPlanButHonestShortfalls`, `examTodayHasNoStudyDaysLeft`, `earlierDeadlinesGetTimeFirst…`). Adjusting: move (refused after the deadline), ±15 min, done, remove; regenerating archives the old plan (`planFromTheLibraryCanBeAdjustedWithinDeadlines`). Estimates are editable for assignments and exams ("auto" = lessons × 30 min + 45 min practice). Live: plan matched the declared week (Sat 2 h … Tue/Fri free).
+- [x] 4. The only write path is `CalendarExporter.export(ExportApproval)`; an approval is created only by the confirmation sheet, which shows the exact title and times. Events use write-only access; Reminders ask only when adding a reminder. Exporting the same item again returns the existing entry. `onlyAnApprovalWritesAndNeverTwice`: planning, adjusting and drafting wrote nothing; one approval → one write. Hardened-runtime calendars entitlement and usage strings verified in the signed build. Live: the sheet opened and Cancel wrote nothing. **Add was deliberately not pressed**, because it would write to the user's real Calendar; the EventKit call itself is therefore untested end to end.
+- Also: related lessons in the reader sidebar (tf-idf over lecture lines, with the shared words shown, `relatedLessonsShareDistinctiveWords`); Persian "complete" dates composed correctly («یکشنبه، ۸ آذر ۱۴۰۵»); 10 leftover force unwraps from earlier phases removed from the app.
+- Known gaps: index rebuild is full (fine at personal-library scale; incremental indexing would be a Phase 9 performance item if needed); the live library had only one lesson with notes, so related lessons were verified by tests only.
+
 ### Phase 9: Reliability, security & release
 **Acceptance**
 1. Backup/restore drill and DB corruption recovery drill are documented and pass.
 2. A security review checklist is complete: engine flags, logging, file permissions, injection suite, and destructive-action confirmations.
 3. Performance: a 100-page PDF imports without UI hangs (main thread less than 100 ms per frame in Instruments), and memory stays bounded.
-4. Accessibility: VoiceOver labels, Dynamic Type in the reader, and Reduce Motion are respected.
+- Phase 9: reliability, security and release
 5. A signed release build (Developer ID or local) works, and the docs are final.
 
 ## Completed tasks
@@ -309,6 +317,11 @@ Change from the brief: the Claude Code process layer (`ClaudeEngine`) moves here
 | D47 | Exam priorities are computed by the app from review_log and quiz_answer on each topic's lines, never by the model | "Uses actual weak-topic data"; deterministic and explainable |
 | D48 | Practice exams are quizzes with kind `practice_exam`, labeled on every screen, with prompt rules against real-exam claims | Honest framing; answers still feed progress and priorities |
 | D49 | Revision guides are immutable versions; a failed rebuild never replaces a good one | Versioning rule; nothing silently lost |
+| D50 | Search is SQLite FTS5 over a derived index rebuilt from source tables (debounced on change); indexing and queries share one Persian normalization, plus a ZWNJ-joined variant | Correct, simple, recoverable; matches how Persian is actually typed |
+| D51 | CORTANA only rewrites the question into keywords and filters; she never sees note content for search, and plain search never depends on her | Works offline; minimal data exposure |
+| D52 | The planner is deterministic local code, not AI | Its guarantees (capacity, deadlines) must be exact and testable |
+| D53 | Calendar/Reminders writes go only through `CalendarExporter` with an approval from the confirmation sheet; events use write-only access | Per-action approval and least privilege |
+| D54 | Related lessons come from shared distinctive words (tf-idf), and the words are shown | Explainable cross-lesson links without extra AI calls |
 
 ## Risks
 - **Handwriting accuracy** on messy Persian and math is the biggest product risk. It is mitigated by the second pass, review flags, and side-by-side review. The notebook fixture is a realistic hard case.
@@ -320,5 +333,5 @@ Change from the brief: the Claude Code process layer (`ClaudeEngine`) moves here
 - **Large Freeform boards** cost many requests (42 tiles plus about 24 math re-reads, about 15 minutes). The cost is shown before transcription starts.
 
 ## Next actions
-1. Phase 8: search & planning: global FTS over every entity with Persian normalization (ي/ی, ك/ک, ZWNJ, digits), CORTANA query rewriting with plain FTS as fallback, a study planner that respects declared availability and deadlines, and Calendar/Reminders only with per-action approval.
+1. Phase 9: reliability, security & release: backup/restore and corruption-recovery drills, the security review checklist (engine flags, logging, file permissions, injection suite, destructive confirmations), performance on a 100-page PDF, accessibility (VoiceOver, Dynamic Type in the reader, Reduce Motion), final docs and release build.
 2. Manually check Return-to-send in the chat field (automation couldn't).
