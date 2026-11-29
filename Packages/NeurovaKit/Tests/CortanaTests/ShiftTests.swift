@@ -261,7 +261,7 @@ private let fast = ShiftManager.Timing(grace: .seconds(2), killWait: .millisecon
         #expect(status(env.db, taskId) == .pending)
 
         _ = try await relaunched.startShift()
-        #expect(await eventually(.seconds(20)) { (try? env.imports.item(item.id)?.status) == .awaitingReview })
+        #expect(await eventually(.seconds(20)) { (try? env.imports.item(item.id)?.status) == .approved })
         await relaunched.endShift()
 
         let tiles = env.ai.state.withLock { $0.transcribedTiles }

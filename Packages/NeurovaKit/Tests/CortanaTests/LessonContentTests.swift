@@ -17,8 +17,10 @@ private func approvedLesson(compose: String? = nil, composeFailures: [ClaudeFail
     let item = try env.imports.enqueue(fileAt: try env.makePNG())
     try env.imports.setDestination(item.id, env.newLesson())
     let p = env.pipeline()
+    await p.setStepBudget(8)            // the 8 import steps only: stop before CORTANA composes
     await p.runUntilIdle()
-    let lessonId = try env.imports.approve(item.id)
+    await p.setStepBudget(nil)
+    let lessonId = try #require(try env.imports.item(item.id)?.lessonId)   // filed automatically
     return (env, p, lessonId)
 }
 
@@ -127,8 +129,8 @@ let composeJSON = #"""
         await p.runUntilIdle()
         let second = try env.imports.enqueue(fileAt: try env.makePNG(name: "two.png", seed: 3))
         try env.imports.setDestination(second.id, .existingLesson(lessonId: lessonId))
+        await p.setStepBudget(8)
         await p.runUntilIdle()
-        try env.imports.approve(second.id)
         let v = try #require(try LessonContentRepository(env.db).current(lessonId))
         #expect(v.createdBy == .import)
         #expect(v.lecture.blocks.count == 4)

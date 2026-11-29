@@ -253,6 +253,7 @@ Change from the brief: the Claude Code process layer (`ClaudeEngine`) moves here
 - 2026-11-29: Phase 5. ShiftManager owns the work loop (Start Shift briefing, End Shift with grace → cancel → abandon, manual pause/resume, fact-based reports), clean quit (process groups killed, shift closed), library lock, persistent memory with approval-only proposals from chat, per-scope persistent chat (lesson inspector, subject inspector, global) with verified citations and "outside your notes" labels, CORTANA persona (model-independent), task manager, migration v5. Live persona review against a fixed prompt set.
 
 - 2026-11-29: Phase 6. NeurovaLearning module (FSRS-6 port verified on 2,285 reference reviews, weak topics, streaks), migration v6, LearningRepository (append-only review log, replayable memory state, quizzes with one answer per question, activity events, fact-based progress), CORTANA card and quiz generation as crash-safe tasks with grounding validation, short-answer grading with self-grade fallback, review session, quiz session, card browser, subject Study section, dashboard "today" card.
+- 2026-11-29: 0.8.2 testing fixes. No more verification questions (D55): transcription completes obvious words from context, a CORTANA settle pass decides every doubt from the image, and finished notes are filed into their lesson automatically; imports left waiting on old questions are handed back to CORTANA at launch (student decisions and edits kept). Crash after approving notes fixed (D56: the idle mascot animation ran SwiftUI layout every frame, ~30% CPU; now a Core Animation layer animation, 0% idle). The lesson chat panel is open by default. Live-tested: an injected truncated word was settled from the real image.
 
 ## Pending tasks
 - Phase 7: exam preparation
@@ -322,14 +323,16 @@ Change from the brief: the Claude Code process layer (`ClaudeEngine`) moves here
 | D52 | The planner is deterministic local code, not AI | Its guarantees (capacity, deadlines) must be exact and testable |
 | D53 | Calendar/Reminders writes go only through `CalendarExporter` with an approval from the confirmation sheet; events use write-only access | Per-action approval and least privilege |
 | D54 | Related lessons come from shared distinctive words (tf-idf), and the words are shown | Explainable cross-lesson links without extra AI calls |
+| D55 | **User decision (2026-11-29): no verification questions.** CORTANA completes obviously truncated words from context, a "settle" pass decides every remaining doubt from the image (both math readings in front of her), and the notes are filed into the lesson automatically. Doubts stay recorded as settled flags with her decision. Supersedes D22 for new imports; the review screen remains only for imports whose destination vanished | The student found word-by-word questions (e.g. «ویژ» vs «ویژه») a waste of time; Claude can settle them from context |
+| D56 | Idle mascot animation runs as a Core Animation layer animation, not a repeat-forever SwiftUI animation | Per-frame SwiftUI updates re-ran window layout and the toolbar bridge every frame (~30% CPU), which crashed the window (`_postWindowNeedsUpdateConstraints`) |
 
 ## Risks
-- **Handwriting accuracy** on messy Persian and math is the biggest product risk. It is mitigated by the second pass, review flags, and side-by-side review. The notebook fixture is a realistic hard case.
+- **Handwriting accuracy** on messy Persian and math is the biggest product risk. It is mitigated by the independent math re-read and the CORTANA settle pass (D55); every decision stays traceable (settled flags, source links, versions). The notebook fixture is a realistic hard case.
 - **Subscription usage limits** on the team plan: a large import is many calls. The app queues work, can use a cheaper model for routing, and shows a cost estimate before large jobs. The live probe costs about $0.02 and runs at most once per 24 h.
 - **CLI drift**: flags and output events may change between Claude Code versions. The engine tolerates unknown events, records the version, and fails with a clear error.
 - **3D asset quality**: assets are procedural RealityKit models plus layered vector illustrations, not studio-modeled 3D.
 - **Recipients' machines**: friends need Claude Code installed and logged in with their own account for AI features. Reading notes works without it.
-- **Very messy handwriting** produces many genuine flags (about 4 per tile on the board). This is mitigated by per-part acceptance, and could improve further with Phase 4 context and later prompt tuning. Always measure against real notes; never silence doubts.
+- **Very messy handwriting**: CORTANA now decides doubts herself (D55), so a wrong decision is not caught by the student up front. Mitigated by the source link on every block (original next to the text), versions with undo, and the settle pass seeing both readings. Measure against real notes.
 - **Large Freeform boards** cost many requests (42 tiles plus about 24 math re-reads, about 15 minutes). The cost is shown before transcription starts.
 
 ## Next actions

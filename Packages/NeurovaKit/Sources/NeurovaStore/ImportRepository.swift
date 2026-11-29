@@ -421,7 +421,13 @@ public struct ImportRepository: Sendable {
     /// Refuses while flags are open (nothing uncertain is published silently).
     @discardableResult
     public func approve(_ id: String, now: Date = .now) throws -> String {
-        try db.writer.write { db in
+        try db.writer.write { db in try Self.approve(db, id, now: now) }
+    }
+
+    /// Approval inside an existing transaction: the pipeline files finished notes into their lesson by itself.
+    @discardableResult
+    public static func approve(_ db: Database, _ id: String, now: Date = .now) throws -> String {
+        do {
             guard let item = try Self.fetchItem(db, id) else { throw ImportRepositoryError.notFound }
             guard item.status == .awaitingReview else { throw ImportRepositoryError.invalidState("not ready for approval") }
             let open = try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM review_flag WHERE import_item_id = ? AND status = 'open'", arguments: [id]) ?? 0
@@ -432,10 +438,9 @@ public struct ImportRepository: Sendable {
             case let .newLesson(subjectId, number, title):
                 guard try Bool.fetchOne(db, sql: "SELECT EXISTS(SELECT 1 FROM subject WHERE id = ? AND trashed_at IS NULL)", arguments: [subjectId]) == true
                 else { throw ImportRepositoryError.destinationMissing }
-                var lesson = Lesson(subjectId: subjectId, number: number, title: try Validation.name(title), lectureDate: nil,
+                let lesson = Lesson(subjectId: subjectId, number: number, title: try Validation.name(title), lectureDate: nil,
                                     status: .inReview, createdAt: now, updatedAt: now)
                 try lesson.insert(db)
-                lesson = lesson   // silence
                 lessonId = lesson.id
             case .existingLesson(let existing):
                 guard try Bool.fetchOne(db, sql: "SELECT EXISTS(SELECT 1 FROM lesson WHERE id = ? AND trashed_at IS NULL)", arguments: [existing]) == true
@@ -461,6 +466,19 @@ public struct ImportRepository: Sendable {
             }
             try db.execute(sql: "UPDATE import_item SET status = 'approved', lesson_id = ?, updated_at = ? WHERE id = ?", arguments: [lessonId, now, id])
             return lessonId
+        }
+    }
+
+    /// Records issues CORTANA settled herself (kept for traceability, never shown as questions).
+    public static func recordSettledFlags(_ db: Database, importId: String, _ flags: [(flag: NewFlag, resolution: String?)],
+                                          now: Date = .now) throws {
+        for (f, resolution) in flags {
+            try db.execute(sql: """
+                INSERT INTO review_flag(id, import_item_id, segment_id, block_id, kind, explanation, candidates_json, status, resolution, created_at, resolved_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """, arguments: [UUID().uuidString, importId, f.segmentId, f.blockId, f.kind.rawValue, f.explanation,
+                                 String(decoding: try JSONEncoder.neurova.encode(f.candidates), as: UTF8.self),
+                                 (resolution == nil ? FlagStatus.accepted : .resolved).rawValue, resolution, now, now])
         }
     }
 

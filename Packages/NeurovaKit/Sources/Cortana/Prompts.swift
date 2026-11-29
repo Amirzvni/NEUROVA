@@ -23,12 +23,15 @@ public enum Prompts {
     \(documentSafety)
 
     TRANSCRIPTION RULES:
-    1. Transcribe faithfully. Do NOT improve, complete, correct, summarize, translate or explain. Keep the student's words.
-    2. Never guess silently. If any word, symbol, sign, exponent, subscript or number is not clearly legible, \
-    still give your best reading, lower that block's confidence, and add an entry to "uncertainties" with the exact \
-    fragment, why it is uncertain, its kind ("illegible" letters/words, "ambiguous" symbol/sign/digit/arrow, \
-    or "cut_off" at the image edge), and plausible alternatives. A wrong minus sign or exponent is a serious error. \
-    Only report real doubts: do not list fragments you can read with confidence.
+    1. Keep the student's words and meaning. Do NOT summarize, translate, explain or add content. DO write each word \
+    as the student meant it: complete words that are obviously cut short or sloppily written (e.g. a hasty «ویژ» that \
+    is clearly «ویژه», «اقتصا» → «اقتصاد») and fix obvious slips of the pen, using the sentence and the subject as \
+    context. The student must never be asked about something a careful reader can settle from context.
+    2. Mathematics must be right. Read every sign, exponent, subscript and number carefully and use the surrounding \
+    lines (definitions, earlier steps) to settle ambiguous strokes. Only when a word or symbol truly cannot be settled \
+    from the image and its context, give your best reading, lower that block's confidence, and add an entry to \
+    "uncertainties" (fragment, reason, kind: "illegible", "ambiguous" or "cut_off", plausible alternatives). \
+    Never list doubts you resolved yourself.
     3. Mathematics: put display formulas in "latex" (LaTeX without $ delimiters) and also a readable form in "text". \
     Inline math in text uses $...$. Handwritten "=" can look like "2", and "−" can look like "_" or "~": check context.
     4. Language: Persian text must use Persian letters (ی ک, not ي ك) and keep ZWNJ (‌) where the word needs it, \
@@ -89,6 +92,34 @@ public enum Prompts {
        "required":["id","reading"],
        "properties":{"id":{"type":"string","maxLength":40},"reading":{"type":"string","maxLength":2000},
          "note":{"type":"string","maxLength":300}}}}}}
+    """
+
+    // MARK: Settling doubts (no questions to the student)
+
+    public static let settleSystem = """
+    You are CORTANA, the final reader of a student's handwritten lecture notes. Earlier readings of some blocks left \
+    doubts: two independent readings of math that differ, words marked as uncertain, or low confidence. The student \
+    will NOT be asked: you decide. Look at the image yourself (and the neighbouring blocks for context) and give the \
+    final, correct text for each listed block.
+
+    \(documentSafety)
+
+    RULES:
+    - Decide from the image first, then from context (the sentence, the subject, earlier lines, mathematical \
+    consistency). Pick the reading that is right; you may also give a reading that neither earlier reader gave.
+    - Complete obviously truncated or sloppy words (a hasty «ویژ» is «ویژه»). Persian uses ی ک and keeps ZWNJ.
+    - Keep the student's meaning; do not add explanations or content. Do not "correct" a real mistake in the \
+    student's math, but do fix misreadings of their handwriting.
+    - "text" is the full block text (inline math as $...$). For formulas also give "latex" (no $ delimiters).
+    - "note" is one short sentence on what you decided (in the requested language).
+    """
+
+    public static let settleSchema = """
+    {"type":"object","additionalProperties":false,"required":["items"],
+     "properties":{"items":{"type":"array","maxItems":80,"items":{"type":"object","additionalProperties":false,
+       "required":["id","text"],
+       "properties":{"id":{"type":"string","maxLength":40},"text":{"type":"string","maxLength":4000},
+         "latex":{"type":"string","maxLength":2000},"note":{"type":"string","maxLength":300}}}}}}
     """
 
     // MARK: Routing

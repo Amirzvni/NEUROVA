@@ -18,7 +18,8 @@ struct LessonReaderView: View {
     @State private var showPrefs = false
     @State private var showTOC = true
     @State private var exporting = false
-    @State private var showChat = false
+    /// Open by default in every lesson (user request); closing it is remembered.
+    @AppStorage("lesson.chatOpen") private var showChat = true
     @State private var related: [RelatedLesson] = []
 
     enum ReaderSheet: Identifiable {

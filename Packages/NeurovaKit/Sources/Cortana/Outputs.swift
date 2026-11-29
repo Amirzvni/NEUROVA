@@ -50,6 +50,26 @@ public enum OutputDecoder {
         return (blocks, raw.unreadable && blocks.isEmpty)
     }
 
+    struct SettleOutput: Decodable {
+        struct Item: Decodable { var id: String; var text: String; var latex: String?; var note: String? }
+        var items: [Item]
+    }
+
+    /// CORTANA's final readings for doubtful blocks. Unknown ids and empty answers are dropped.
+    public static func settlement(_ json: Data, expected: Set<String>) throws -> [String: (text: String, latex: String?, note: String?)] {
+        let raw: SettleOutput
+        do { raw = try JSONDecoder().decode(SettleOutput.self, from: json) }
+        catch { throw OutputError.malformed("settlement: \(error.localizedDescription)") }
+        var out: [String: (String, String?, String?)] = [:]
+        for item in raw.items where expected.contains(item.id) {
+            let text = PersianText.normalize(item.text.trimmingCharacters(in: .whitespacesAndNewlines))
+            let latex = item.latex?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
+            guard !text.isEmpty || latex != nil else { continue }
+            out[item.id] = (text.isEmpty ? (latex ?? "") : text, latex, item.note.map { String($0.prefix(300)) })
+        }
+        return out
+    }
+
     struct VerifyOutput: Decodable {
         struct Item: Decodable { var id: String; var reading: String; var note: String? }
         var items: [Item]

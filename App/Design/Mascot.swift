@@ -1,7 +1,13 @@
+import AppKit
 import SwiftUI
 
 /// CORTANA's avatar: an original "neuron orb" character with three dendrite antennae
 /// ending in glowing synapse nodes. Drawn entirely in code; scales to any size.
+///
+/// The idle "bob" runs as a Core Animation layer animation, not a SwiftUI animation: a repeat-forever SwiftUI
+/// animation re-runs the view graph and the window's layout (including the toolbar bridge) on every frame,
+/// which burned CPU and crashed the window (`_postWindowNeedsUpdateConstraints`). Layer animations run in
+/// the render server and never touch SwiftUI or layout.
 struct MascotView: View {
     enum Mood: Sendable, Hashable { case idle, happy, thinking, sleepy }
 
@@ -9,10 +15,20 @@ struct MascotView: View {
     var animated: Bool = true
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var bob = false
-    @State private var pulse = false
 
     var body: some View {
+        Group {
+            if animated && !reduceMotion {
+                BobbingHost(content: art)
+            } else {
+                art
+            }
+        }
+        .aspectRatio(1, contentMode: .fit)
+        .accessibilityHidden(true)
+    }
+
+    private var art: some View {
         GeometryReader { geo in
             let s = min(geo.size.width, geo.size.height)
             ZStack {
@@ -21,16 +37,8 @@ struct MascotView: View {
                 face(s)
             }
             .frame(width: s, height: s)
-            .offset(y: bob ? -s * 0.02 : s * 0.02)
             .position(x: geo.size.width / 2, y: geo.size.height / 2)
         }
-        .aspectRatio(1, contentMode: .fit)
-        .onAppear {
-            guard animated, !reduceMotion else { return }
-            withAnimation(.easeInOut(duration: 1.8).repeatForever(autoreverses: true)) { bob = true }
-            withAnimation(.easeInOut(duration: 1.2).repeatForever(autoreverses: true)) { pulse = true }
-        }
-        .accessibilityHidden(true)
     }
 
     // MARK: Parts
@@ -52,7 +60,7 @@ struct MascotView: View {
                 }
                 .stroke(Palette.primaryLip, style: StrokeStyle(lineWidth: s * 0.035, lineCap: .round))
 
-                let glow = (i == 1 && pulse) || (mood == .thinking && pulse)
+                let glow = i == 1 || mood == .thinking
                 Circle()
                     .fill(RadialGradient(colors: [.white, color], center: .topLeading, startRadius: 0, endRadius: s * 0.07))
                     .frame(width: s * 0.11, height: s * 0.11)
@@ -181,5 +189,53 @@ struct LogoMark: View {
         }
         .aspectRatio(1, contentMode: .fit)
         .accessibilityLabel("NEUROVA")
+    }
+}
+
+/// Hosts SwiftUI content in a layer-backed view whose layer bobs up and down forever (Core Animation only).
+private struct BobbingHost<Content: View>: NSViewRepresentable {
+    let content: Content
+
+    func makeNSView(context: Context) -> BobbingView<Content> { BobbingView(rootView: content) }
+    func updateNSView(_ view: BobbingView<Content>, context: Context) { view.hosting.rootView = content }
+}
+
+private final class BobbingView<Content: View>: NSView {
+    let hosting: NSHostingView<Content>
+    private var amplitude: CGFloat = 0
+
+    init(rootView: Content) {
+        hosting = NSHostingView(rootView: rootView)
+        super.init(frame: .zero)
+        wantsLayer = true
+        hosting.wantsLayer = true
+        hosting.autoresizingMask = [.width, .height]
+        addSubview(hosting)
+    }
+
+    @available(*, unavailable) required init?(coder: NSCoder) { nil }
+
+    override func layout() {
+        super.layout()
+        hosting.frame = bounds
+        let a = min(bounds.width, bounds.height) * 0.02
+        if abs(a - amplitude) > 0.5 { amplitude = a; startBobbing() }
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if window != nil { startBobbing() }   // layer animations are dropped when a view leaves its window
+    }
+
+    private func startBobbing() {
+        guard let layer = hosting.layer, amplitude > 0 else { return }
+        let bob = CABasicAnimation(keyPath: "transform.translation.y")
+        bob.fromValue = -amplitude
+        bob.toValue = amplitude
+        bob.duration = 1.8
+        bob.autoreverses = true
+        bob.repeatCount = .infinity
+        bob.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+        layer.add(bob, forKey: "bob")
     }
 }

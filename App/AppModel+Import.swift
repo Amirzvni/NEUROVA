@@ -34,6 +34,8 @@ extension AppModel {
             await self?.strings.language == .persian ? "Persian (conversational, short)" : "English (short)"
         })
         pipeline = p
+        // Imports left waiting for the old verification questions go back to CORTANA to settle (D55).
+        Task { _ = try? await p.settleLegacyReviews() }
         inboxTask = Task { [weak self] in
             do {
                 for try await rows in ImportRepository(database).observeInbox() { self?.inbox = rows }

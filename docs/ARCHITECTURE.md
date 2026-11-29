@@ -116,10 +116,11 @@ cwd = jobs/<taskId>/   (contains only copies of the pages this task needs)
 
 1. **Ingest** (local, no AI): validate the type by magic bytes, hash it, check for an exact duplicate, store the original read-only, render pages (PDFKit, about 200 dpi), extract any text layer, find ink regions and cut large canvases (Freeform boards) into tiles of at most 1568 px, and compute a perceptual hash per page for near-duplicate detection. There is no OCR: Claude vision does all reading.
 2. **Route** (AI, cheap model): take page thumbnails plus the list of campuses, terms, subjects and recent lesson titles. Return `{subjectId?, newSubjectSuggestion?, lessonNumberSuggestion, isContinuationOf?, confidence, reason}`. The user confirms.
-3. **Transcribe** (AI, default Opus, one page at a time): return lecture blocks with per-block confidence, source region and an explicit `uncertainties[]` list. The prompt says: transcribe, do not improve, do not complete, and mark what you cannot read.
-4. **Verify math** (AI, independent second pass on formula and number blocks): the second transcription is compared symbol by symbol after LaTeX normalization. Any disagreement becomes a `review_flag` with both candidates.
+3. **Transcribe** (AI, default Opus, one tile at a time): return lecture blocks with per-block confidence, source region and an `uncertainties[]` list. The prompt says: keep the student's words and meaning, complete obviously truncated words from context (a hasty «ویژ» is «ویژه»), and list only doubts that context cannot settle.
+4. **Verify math** (AI, independent second pass on formula and number blocks): the second transcription is compared symbol by symbol after LaTeX normalization.
+4b. **Settle** (AI, per tile with doubts; user decision D55): every doubt (math disagreement, uncertain word, low confidence, math without a region) goes back to CORTANA with the image, both readings and the neighbouring blocks. She decides the final text; it becomes the tile's current blocks, and each doubt is stored as a settled `review_flag` with her decision. The student is never asked.
 5. **Compose**: organize the transcribed blocks into a lesson structure without changing their content. The compose step produces enrichment as a separate layer, and a validator caps it at about 25% of lecture words by default (configurable). Each enrichment block must anchor to a lecture block.
-6. **Review**: the review screen shows the source page and the extracted block side by side. Every flag must be resolved or explicitly accepted.
+6. **File**: finished notes go straight into their lesson (a faithful version first, then the compose task). The side-by-side review screen is only used if the destination vanished meanwhile.
 7. **Publish**: write a new `lesson_version`, update the FTS index, and log activity.
 
 ## 5. Prompt-injection defenses
