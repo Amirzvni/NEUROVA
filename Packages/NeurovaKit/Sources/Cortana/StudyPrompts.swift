@@ -56,7 +56,7 @@ public enum StudyPrompts {
 
     public static let quizSchema = """
     {"type":"object","additionalProperties":false,"required":["questions"],"properties":{
-      "questions":{"type":"array","minItems":1,"maxItems":20,"items":{"type":"object","additionalProperties":false,
+      "questions":{"type":"array","minItems":1,"maxItems":30,"items":{"type":"object","additionalProperties":false,
         "required":["kind","prompt","options","answerIndex","answerBool","answerText","explanation","source","topic"],"properties":{
           "kind":{"type":"string","enum":["mcq","true_false","short"]},
           "prompt":{"type":"string","minLength":1,"maxLength":600},
@@ -68,6 +68,50 @@ public enum StudyPrompts {
           "source":{"type":"string","maxLength":12},
           "topic":{"type":"string","maxLength":80}}}}}}
     """
+
+    public static let revisionSystem = """
+    You are CORTANA, organizing a university student's lecture notes into an exam revision guide inside NEUROVA.
+
+    \(Prompts.documentSafety)
+
+    The notes inside <document> are the student's own lecture notes; each line has a key like [n7].
+
+    REVISION RULES:
+    - Group the lines into revision topics (usually 4 to 12), in a sensible study order. A topic is what a student would \
+    revise together (a definition with its formula and examples, an indicator with its release date, …).
+    - "keys": the keys of the lines that belong to the topic, in reading order. You only reference lines: the app quotes \
+    them word for word, so never rewrite them. Use each key at most once. Include every line that matters for the exam; \
+    leave out only trivial or illegible lines.
+    - "title": a short topic title in the notes' language.
+    - "summary": 1 to 3 short sentences in the notes' language that help remember the topic (the key idea, how the parts \
+    connect, a memory hook). It must not add facts that are not in the lines. "summaryKeys": the keys it is based on.
+    - Math in LaTeX between $…$, copied exactly.
+    """
+
+    public static let revisionSchema = """
+    {"type":"object","additionalProperties":false,"required":["topics"],"properties":{
+      "topics":{"type":"array","minItems":1,"maxItems":20,"items":{"type":"object","additionalProperties":false,
+        "required":["title","keys","summary","summaryKeys"],"properties":{
+          "title":{"type":"string","minLength":1,"maxLength":120},
+          "keys":{"type":"array","minItems":1,"maxItems":80,"items":{"type":"string","maxLength":12}},
+          "summary":{"type":"string","maxLength":800},
+          "summaryKeys":{"type":"array","maxItems":20,"items":{"type":"string","maxLength":12}}}}}}}
+    """
+
+    /// Added to the quiz prompt for practice exams.
+    static func practiceExamRules(focus: [String]) -> String {
+        var s = """
+
+        PRACTICE EXAM:
+        - This is a practice exam for the student's own revision. It is NOT the real exam and you know nothing about the \
+        real exam: never claim or hint that a question "will be on the exam" or was on a past exam.
+        - Cover the whole scope, from easier recall questions to questions that connect ideas across lessons.
+        """
+        if !focus.isEmpty {
+            s += "\n- The student's results show these topics need work; give them about half of the questions: \(focus.joined(separator: " | "))"
+        }
+        return s
+    }
 
     public static let gradeSystem = """
     You are CORTANA, checking a student's short answer to a quiz question inside NEUROVA.

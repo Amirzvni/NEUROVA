@@ -73,6 +73,12 @@ public struct QuizQuestion: Sendable, Equatable, Identifiable {
 
 public enum QuizStatus: String, Codable, Sendable { case generating, ready, failed }
 
+public enum QuizKind: String, Codable, Sendable {
+    case quiz
+    /// A practice exam: always labeled as practice, never presented as the real exam.
+    case practiceExam = "practice_exam"
+}
+
 public struct Quiz: Sendable, Equatable, Identifiable {
     public var id: String
     public var subjectId: String
@@ -84,10 +90,13 @@ public struct Quiz: Sendable, Equatable, Identifiable {
     public var attempts: Int
     /// Best finished attempt, 0...1.
     public var bestScore: Double?
+    public var kind: QuizKind
+    public var examPrepId: String?
     public init(id: String, subjectId: String, title: String, lessonIds: [String], createdAt: Date, status: QuizStatus,
-                questionCount: Int, attempts: Int, bestScore: Double?) {
+                questionCount: Int, attempts: Int, bestScore: Double?, kind: QuizKind = .quiz, examPrepId: String? = nil) {
         self.id = id; self.subjectId = subjectId; self.title = title; self.lessonIds = lessonIds; self.createdAt = createdAt
         self.status = status; self.questionCount = questionCount; self.attempts = attempts; self.bestScore = bestScore
+        self.kind = kind; self.examPrepId = examPrepId
     }
 }
 

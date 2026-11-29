@@ -212,7 +212,8 @@ extension ImportPipeline {
                 try tasks.update(task.id, status: .completed, progress: 1, now: clock()); return
             }
             if shouldStop() || Task.isCancelled { try tasks.update(task.id, status: .pending, now: clock()); return }
-            let notes = try StudyNotes.build(database: database, lessonIds: payload.lessonIds)
+            let practice = payload.practice == true
+            let notes = try StudyNotes.build(database: database, lessonIds: payload.lessonIds, budget: practice ? 60_000 : 40_000)
             guard !notes.lines.isEmpty else { throw StudyError.noNotes }
             let count = payload.count ?? 8
             let content: [ContentPart] = [.text("""
@@ -220,6 +221,7 @@ extension ImportPipeline {
                 \(notes.text)
                 </document>
                 Write \(count) quiz questions from these notes. Each "source" is the key of the line the question is based on.
+                \(practice ? StudyPrompts.practiceExamRules(focus: payload.focus ?? []) : "")
                 """)]
             guard let out = try await callAI(task, step: "quiz", importId: nil, system: StudyPrompts.quizSystem, content: content,
                                              schema: StudyPrompts.quizSchema, timeout: 360) else { return }

@@ -77,17 +77,21 @@ public struct LearningRepository: Sendable {
 
     /// Creates a quiz (status "generating") and queues its generation. Returns the quiz id.
     @discardableResult
-    public func requestQuiz(subjectId: String, lessonIds: [String], title: String, questionCount: Int = 8, now: Date = .now) throws -> String {
+    public func requestQuiz(subjectId: String, lessonIds: [String], title: String, questionCount: Int = 8,
+                            kind: QuizKind = .quiz, examPrepId: String? = nil, focus: [String] = [], now: Date = .now) throws -> String {
         guard !lessonIds.isEmpty else { throw LearningError.noLessons }
+        let maxCount = kind == .practiceExam ? 30 : 20
         return try db.writer.write { db in
             let quizId = UUID().uuidString
             let payload = try Self.json(StudyPayload(subjectId: subjectId, lessonIds: lessonIds, quizId: quizId,
-                                                     count: min(max(questionCount, 3), 20)))
+                                                     count: min(max(questionCount, 3), maxCount),
+                                                     practice: kind == .practiceExam ? true : nil, focus: focus.isEmpty ? nil : focus))
             let taskId = try TaskRepository.insert(db, kind: "quiz", title: title, payloadJSON: payload,
                                                    idempotencyKey: "quiz:\(quizId)", priority: 1, now: now)
             try db.execute(sql: """
-                INSERT INTO quiz(id, subject_id, title, lesson_ids_json, status, task_id, created_at) VALUES (?, ?, ?, ?, 'generating', ?, ?)
-                """, arguments: [quizId, subjectId, title, try Self.json(lessonIds), taskId, now])
+                INSERT INTO quiz(id, subject_id, title, lesson_ids_json, status, task_id, created_at, kind, exam_prep_id)
+                VALUES (?, ?, ?, ?, 'generating', ?, ?, ?, ?)
+                """, arguments: [quizId, subjectId, title, try Self.json(lessonIds), taskId, now, kind.rawValue, examPrepId])
             try db.execute(sql: "INSERT INTO study_generation(task_id, kind, subject_id, created_at) VALUES (?, 'quiz', ?, ?)",
                            arguments: [taskId, subjectId, now])
             return quizId
@@ -341,7 +345,7 @@ public struct LearningRepository: Sendable {
     }
 
     static func fetchQuizzes(_ db: Database, subjectId: String) throws -> [Quiz] {
-        try Row.fetchAll(db, sql: quizSelect + " WHERE q.subject_id = ? AND q.deleted_at IS NULL ORDER BY q.created_at DESC",
+        try Row.fetchAll(db, sql: quizSelect + " WHERE q.subject_id = ? AND q.kind = 'quiz' AND q.deleted_at IS NULL ORDER BY q.created_at DESC",
                          arguments: [subjectId]).map(quiz)
     }
 
@@ -515,7 +519,8 @@ public struct LearningRepository: Sendable {
     static func quiz(_ row: Row) -> Quiz {
         let lessons = (try? JSONDecoder().decode([String].self, from: Data((row["lesson_ids_json"] as String).utf8))) ?? []
         return Quiz(id: row["id"], subjectId: row["subject_id"], title: row["title"], lessonIds: lessons, createdAt: row["created_at"],
-                    status: QuizStatus(rawValue: row["status"]) ?? .failed, questionCount: row["n"], attempts: row["attempts"], bestScore: row["best"])
+                    status: QuizStatus(rawValue: row["status"]) ?? .failed, questionCount: row["n"], attempts: row["attempts"], bestScore: row["best"],
+                    kind: QuizKind(rawValue: row["kind"] ?? "quiz") ?? .quiz, examPrepId: row["exam_prep_id"])
     }
 
     static func question(_ row: Row) -> QuizQuestion {
@@ -551,4 +556,15 @@ public struct StudyPayload: Codable, Sendable, Equatable {
     public var lessonIds: [String]
     public var quizId: String?
     public var count: Int?
+    /// Practice exam: priority topics to weigh more (from the student's real results).
+    public var practice: Bool?
+    public var focus: [String]?
+    /// Revision document generation.
+    public var prepId: String?
+    public var docId: String?
+    public init(subjectId: String, lessonIds: [String], quizId: String? = nil, count: Int? = nil, practice: Bool? = nil,
+                focus: [String]? = nil, prepId: String? = nil, docId: String? = nil) {
+        self.subjectId = subjectId; self.lessonIds = lessonIds; self.quizId = quizId; self.count = count
+        self.practice = practice; self.focus = focus; self.prepId = prepId; self.docId = docId
+    }
 }

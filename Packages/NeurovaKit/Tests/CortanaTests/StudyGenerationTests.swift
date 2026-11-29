@@ -14,6 +14,7 @@ final class FakeStudyAI: StructuredAI {
         var calls: [String: Int] = [:]
         var cards: @Sendable (String) -> String = { _ in #"{"cards":[]}"# }
         var quiz: @Sendable (String) -> String = { _ in #"{"questions":[]}"# }
+        var revision: @Sendable (String) -> String = { _ in #"{"topics":[]}"# }
         var grade = #"{"score":0.5,"feedback":"Half right."}"#
         var hangOnCards: Int?
         var prompts: [String] = []
@@ -25,7 +26,8 @@ final class FakeStudyAI: StructuredAI {
 
     func structured(model: String, system: String, content: [ContentPart], schema: String,
                     workingDirectory: URL, timeout: TimeInterval) async throws -> (json: Data, model: String?) {
-        let kind = system == StudyPrompts.cardsSystem ? "cards" : system == StudyPrompts.quizSystem ? "quiz" : "grade"
+        let kind = system == StudyPrompts.cardsSystem ? "cards" : system == StudyPrompts.quizSystem ? "quiz"
+            : system == StudyPrompts.revisionSystem ? "revision" : "grade"
         let prompt = content.compactMap { if case .text(let t) = $0 { t } else { nil } }.joined()
         let (s, hang) = state.withLock { st -> (State, Bool) in
             st.calls[kind, default: 0] += 1; st.prompts.append(prompt)
@@ -35,6 +37,7 @@ final class FakeStudyAI: StructuredAI {
         switch kind {
         case "cards": return (Data(s.cards(prompt).utf8), model)
         case "quiz": return (Data(s.quiz(prompt).utf8), model)
+        case "revision": return (Data(s.revision(prompt).utf8), model)
         default: return (Data(s.grade.utf8), model)
         }
     }

@@ -476,6 +476,31 @@ public final class AppDatabase: Sendable {
                 t.column("finished_at", .datetime)
             }
         }
+        m.registerMigration("v7_exam_prep") { db in
+            try db.create(table: "exam_prep") { t in
+                t.primaryKey("id", .text)
+                t.column("subject_id", .text).notNull().indexed().references("subject", onDelete: .cascade)
+                t.column("calendar_item_id", .text).references("calendar_item", onDelete: .setNull)
+                t.column("title", .text).notNull()
+                t.column("lesson_ids_json", .text).notNull()
+                t.column("created_at", .datetime).notNull()
+                t.column("deleted_at", .datetime)
+            }
+            // Each (re)generation is a new immutable document row; the newest ready one is shown.
+            try db.create(table: "exam_prep_doc") { t in
+                t.primaryKey("id", .text)
+                t.column("prep_id", .text).notNull().indexed().references("exam_prep", onDelete: .cascade)
+                t.column("task_id", .text)
+                t.column("status", .text).notNull()
+                t.column("doc_json", .text)
+                t.column("report_json", .text)
+                t.column("created_at", .datetime).notNull()
+            }
+            try db.alter(table: "quiz") { t in
+                t.add(column: "kind", .text).notNull().defaults(to: "quiz")
+                t.add(column: "exam_prep_id", .text).references("exam_prep", onDelete: .setNull)
+            }
+        }
         return m
     }
 }

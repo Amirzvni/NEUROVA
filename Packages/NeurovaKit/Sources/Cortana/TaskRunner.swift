@@ -31,6 +31,8 @@ extension ImportPipeline: TaskRunner {
             all = (studyPayload(task)?.lessonIds ?? []).map { "cards:\($0)" }
         case "quiz":
             all = ["quiz"]
+        case "revision":
+            all = ["revision"]
         default:
             all = []
         }

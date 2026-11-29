@@ -80,6 +80,7 @@ public actor ImportPipeline {
         if task.kind == "compose" { await runCompose(task); return }
         if task.kind == "cards" { await runCards(task, shouldStop: shouldStop); return }
         if task.kind == "quiz" { await runQuiz(task, shouldStop: shouldStop); return }
+        if task.kind == "revision" { await runRevision(task, shouldStop: shouldStop); return }
         guard task.kind == "import" else {
             // Never mark work we don't know how to do as completed.
             try? tasks.update(task.id, status: .blocked, nextAction: NextAction.retryAfterError.rawValue,

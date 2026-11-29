@@ -314,3 +314,43 @@ extension ProgressStats {
         #expect(n == 2)
     }
 }
+
+@Suite struct MigrationV7Tests {
+    @Test func existingQuizzesBecomePlainQuizzesAndPrepTablesExist() throws {
+        let paths = AppPaths(root: FileManager.default.temporaryDirectory.appendingPathComponent("mig7-\(UUID().uuidString)"))
+        try paths.ensureDirectories()
+        do {
+            let pool = try DatabasePool(path: paths.database.path)
+            try AppDatabase.migrator.migrate(pool, upTo: "v6_learning")
+            try pool.write { db in
+                try Campus(id: "c", name: "C").insert(db); try Term(id: "t", campusId: "c", name: "T").insert(db)
+                try Subject(id: "s", termId: "t", name: "S").insert(db)
+                try db.execute(sql: "INSERT INTO quiz(id, subject_id, title, lesson_ids_json, status, created_at) VALUES ('q','s','Old quiz','[]','ready',?)",
+                               arguments: [Date()])
+            }
+            try pool.close()
+        }
+        let (db, report) = try AppDatabase.open(paths: paths)
+        #expect(report.appliedMigrations.contains("v7_exam_prep"))
+        let quizzes = try LearningRepository(db).quizzes(subjectId: "s")
+        #expect(quizzes.map(\.title) == ["Old quiz"] && quizzes.first?.kind == .quiz)
+        #expect(try ExamPrepRepository(db).preps(subjectId: "s").isEmpty)
+    }
+}
+
+@Suite struct ExamPrepStoreTests {
+    @Test func createQueuesARevisionAndKeepsTheExamLink() throws {
+        let env = try StudyEnv()
+        let exam = try LibraryRepository(env.db).save(CalendarItem(subjectId: env.subject.id, title: "Midterm", dueAt: env.t0.addingTimeInterval(5 * 86_400)))
+        let repo = ExamPrepRepository(env.db)
+        #expect(throws: LearningError.noLessons) { try repo.create(subjectId: env.subject.id, examId: nil, title: "x", lessonIds: []) }
+        let id = try repo.create(subjectId: env.subject.id, examId: exam.id, title: "Midterm", lessonIds: env.lessons.map(\.id), now: env.t0)
+        let prep = try #require(try repo.prep(id))
+        #expect(prep.exam?.id == exam.id && prep.lessonIds == env.lessons.map(\.id) && prep.subjectName == "Macro")
+        #expect(prep.latest?.status == .generating && prep.ready == nil)
+        let task = try #require(try TaskRepository(env.db).tasks().first { $0.kind == "revision" })
+        #expect(task.status == .pending)
+        try repo.delete(id)
+        #expect(try repo.preps(subjectId: env.subject.id).isEmpty)
+    }
+}
