@@ -38,7 +38,7 @@ struct CardBrowserView: View {
             .padding(Metrics.l)
             Divider()
             if cards.isEmpty {
-                EmptyState(mood: .thinking, title: s("cards.empty.title"), message: s("cards.empty.body")).padding(Metrics.xl)
+                ScrollView { EmptyState(mood: .thinking, title: s("cards.empty.title"), message: s("cards.empty.body")).padding(Metrics.xl) }
                 Spacer()
             } else {
                 List {

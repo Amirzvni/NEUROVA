@@ -210,6 +210,8 @@ struct ImportCard: View {
 }
 
 struct PasteTextSheet: View {
+    /// When set, the text goes straight into this lesson.
+    var lessonId: String? = nil
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @Environment(\.strings) private var s
@@ -219,7 +221,7 @@ struct PasteTextSheet: View {
 
     var body: some View {
         FormChrome(title: s("inbox.paste"), error: error, onSave: {
-            error = model.importText(text, title: title)
+            error = model.importText(text, title: title, intoLesson: lessonId)
             if error == nil { dismiss() }
         }) {
             FieldLabel(text: s("field.title"))

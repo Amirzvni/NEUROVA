@@ -778,3 +778,13 @@
 "export.denied" = "NEUROVA doesn't have permission. Allow it in System Settings → Privacy & Security → Calendars / Reminders, then try again.";
 "export.failed" = "It couldn't be added. Nothing was changed.";
 "planner.auto" = "auto";
+
+/* Import into a lesson */
+"lesson.empty.title" = "Add your notes for this lesson";
+"lesson.empty.body" = "Import a PDF (e.g. from Freeform) or a photo of your notebook, or paste text. You can also drop files here. CORTANA reads them, you check the flagged spots, and the lesson appears here.";
+"lesson.importing.title" = "Your notes are on their way";
+"lesson.importing.body" = "CORTANA is reading them. When she's done, check the flagged spots and approve, and the lesson appears here.";
+"lesson.import" = "Import PDF or image…";
+"lesson.addNotes" = "Add notes to this lesson…";
+"lesson.offShift" = "CORTANA is off shift, so reading waits until her next shift.";
+"lesson.reviewNow" = "Review";

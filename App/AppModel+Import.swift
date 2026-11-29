@@ -55,24 +55,38 @@ extension AppModel {
 
     // MARK: Actions
 
-    func importFiles(_ urls: [URL]) {
+    /// Imports files. With `lessonId`, they go straight into that lesson (no destination question) and the student
+    /// stays on the lesson; otherwise they land in the Inbox.
+    func importFiles(_ urls: [URL], intoLesson lessonId: String? = nil) {
         guard let repo = importRepository else { return }
         var added = 0
         for url in urls where !url.hasDirectoryPath {
-            if (try? repo.enqueue(fileAt: url)) != nil { added += 1 }
+            guard let item = try? repo.enqueue(fileAt: url) else { continue }
+            added += 1
+            if let lessonId { try? repo.setDestination(item.id, .existingLesson(lessonId: lessonId)) }
         }
-        if added == 0, !urls.isEmpty { alertMessage = strings("inbox.nothingImported") }
-        route = .inbox
+        if added == 0, !urls.isEmpty { alertMessage = strings("inbox.nothingImported"); return }
+        if lessonId == nil { route = .inbox }
     }
 
-    func importText(_ text: String, title: String) -> String? {
+    func importText(_ text: String, title: String, intoLesson lessonId: String? = nil) -> String? {
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return strings("inbox.emptyText") }
         guard let repo = importRepository else { return strings("error.saveFailed") }
         let name = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        do { try repo.enqueue(text: text, title: name.isEmpty ? strings("inbox.pastedTitle") : name) }
-        catch { return strings("error.saveFailed") }
-        route = .inbox
+        do {
+            let item = try repo.enqueue(text: text, title: name.isEmpty ? strings("inbox.pastedTitle") : name)
+            if let lessonId { try repo.setDestination(item.id, .existingLesson(lessonId: lessonId)) }
+        } catch { return strings("error.saveFailed") }
+        if lessonId == nil { route = .inbox }
         return nil
+    }
+
+    /// Imports headed for this lesson that aren't approved or discarded yet.
+    func pendingImports(forLesson lessonId: String) -> [ImportSummary] {
+        inbox.filter { row in
+            guard case .existingLesson(let id)? = row.item.destination, id == lessonId else { return false }
+            return row.item.status != .approved && row.item.status != .discarded
+        }
     }
 
     func setDestination(_ importId: String, _ choice: DestinationChoice) -> String? {

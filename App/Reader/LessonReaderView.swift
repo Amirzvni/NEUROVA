@@ -35,8 +35,20 @@ struct LessonReaderView: View {
     }
 
     var body: some View {
-        Group {
-            if let reading { content(reading) } else { ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity) }
+        // A plain side panel instead of `.inspector`: inside the split view's navigation stack the inspector's
+        // toolbar bridge re-ran window constraint passes on every animation frame, which crashed the app.
+        HStack(spacing: 0) {
+            Group {
+                if let reading { content(reading) } else { ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity) }
+            }
+            if showChat {
+                Divider()
+                ChatPanel(scope: .lesson(lessonId), onCite: { c in
+                    if c.lessonId == lessonId { controller.scrollTo(AppModel.anchor(for: c)) } else { model.openCitation(c) }
+                }, compact: true)
+                .frame(width: 360)
+                .transition(.move(edge: .trailing))
+            }
         }
         .background(Palette.background)
         .task(id: lessonId) {
@@ -44,14 +56,17 @@ struct LessonReaderView: View {
             if let anchor = model.pendingAnchor { model.pendingAnchor = nil; controller.scrollWhenReady(anchor) }   // from a chat citation
             await observe()
         }
-        .inspector(isPresented: $showChat) {
-            ChatPanel(scope: .lesson(lessonId), onCite: { c in
-                if c.lessonId == lessonId { controller.scrollTo(AppModel.anchor(for: c)) } else { model.openCitation(c) }
-            }, compact: true)
-            .inspectorColumnWidth(min: 300, ideal: 360, max: 520)
-        }
         .sheet(item: $sheet) { which in sheetView(which).environment(model).environment(\.strings, s)
             .environment(\.layoutDirection, s.language.isRightToLeft ? .rightToLeft : .leftToRight) }
+    }
+
+    /// More pages for this lesson (e.g. the second half of the lecture): straight into the lesson, no Inbox detour.
+    private func addNotes() {
+        let panel = NSOpenPanel()
+        panel.allowsMultipleSelection = true
+        panel.canChooseDirectories = false
+        panel.allowedContentTypes = InboxView.types
+        if panel.runModal() == .OK { model.importFiles(panel.urls, intoLesson: lessonId) }
     }
 
     private func observe() async {
@@ -74,10 +89,12 @@ struct LessonReaderView: View {
                         .background(Palette.surface)
                 }
             } else {
-                EmptyState(mood: .sleepy, title: s("reader.empty.title"), message: s("reader.empty.body"),
-                           actionTitle: s("nav.inbox")) { model.route = .inbox }
-                    .padding(Metrics.xxl)
-                Spacer()
+                // Inside a ScrollView like every other empty state: wrapping text in an HStack without one made
+                // SwiftUI's layout diverge here, which blanked the whole window (and with the old mascot, crashed it).
+                ScrollView {
+                    EmptyLessonView(lessonId: lessonId).frame(maxWidth: 900).frame(maxWidth: .infinity)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
     }
@@ -105,6 +122,8 @@ struct LessonReaderView: View {
             Button { sheet = .versions } label: { Label(s("reader.versions", s.number(r.versionCount)), systemImage: "clock.arrow.circlepath") }
             Button { exportPDF(r) } label: { Image(systemName: exporting ? "hourglass" : "square.and.arrow.up") }
                 .disabled(exporting || r.version == nil).accessibilityLabel(s("reader.exportPDF"))
+            Button { addNotes() } label: { Image(systemName: "square.and.arrow.down") }
+                .help(s("lesson.addNotes")).accessibilityLabel(s("lesson.addNotes"))
             Menu {
                 Button(s("generate.cards.lesson")) {
                     if let sid = try? model.libraryRepository?.location(ofLesson: lessonId)?.subjectId {

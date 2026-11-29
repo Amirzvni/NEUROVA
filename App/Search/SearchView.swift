@@ -71,10 +71,10 @@ struct SearchView: View {
 
     @ViewBuilder private var results: some View {
         if model.searchText.trimmingCharacters(in: .whitespaces).isEmpty {
-            EmptyState(mood: .happy, title: s("search.empty.title"), message: s("search.empty.body")).padding(Metrics.xl)
+            ScrollView { EmptyState(mood: .happy, title: s("search.empty.title"), message: s("search.empty.body")).padding(Metrics.xl) }
             Spacer()
         } else if hits.isEmpty {
-            EmptyState(mood: .thinking, title: s("search.none.title"), message: s("search.none.body")).padding(Metrics.xl)
+            ScrollView { EmptyState(mood: .thinking, title: s("search.none.title"), message: s("search.none.body")).padding(Metrics.xl) }
             Spacer()
         } else {
             List(hits) { hit in

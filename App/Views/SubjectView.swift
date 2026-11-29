@@ -14,11 +14,22 @@ struct SubjectView: View {
     @State private var showChat = false
 
     var body: some View {
-        Group {
-            if let detail {
-                content(detail)
-            } else {
-                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+        // Plain side panel, not `.inspector` (see LessonReaderView: the inspector caused a layout loop and crash).
+        HStack(spacing: 0) {
+            Group {
+                if let detail {
+                    content(detail)
+                } else {
+                    ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+            }
+            if showChat {
+                Divider()
+                ChatPanel(scope: .subject(subjectId), onCite: { c in
+                    model.pendingAnchor = AppModel.anchor(for: c)
+                    onOpenLesson(c.lessonId)
+                }, compact: true)
+                .frame(width: 370)
             }
         }
         .background(Palette.background)
@@ -26,13 +37,6 @@ struct SubjectView: View {
         .task(id: subjectId) {
             if model.pendingSubjectId == subjectId, model.pendingLessonId == nil { model.pendingSubjectId = nil }
             await observe()
-        }
-        .inspector(isPresented: $showChat) {
-            ChatPanel(scope: .subject(subjectId), onCite: { c in
-                model.pendingAnchor = AppModel.anchor(for: c)
-                onOpenLesson(c.lessonId)
-            }, compact: true)
-            .inspectorColumnWidth(min: 300, ideal: 380, max: 520)
         }
     }
 
