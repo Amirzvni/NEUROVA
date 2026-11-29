@@ -501,6 +501,47 @@ public final class AppDatabase: Sendable {
                 t.add(column: "exam_prep_id", .text).references("exam_prep", onDelete: .setNull)
             }
         }
+        m.registerMigration("v8_search_planner") { db in
+            // Full-text index over every entity. `body` holds normalized text (Persian variants, ZWNJ, digits unified);
+            // `display` keeps the original text for snippets. Rebuilt from the source tables, never edited directly.
+            try db.execute(sql: """
+                CREATE VIRTUAL TABLE search_index USING fts5(
+                  kind UNINDEXED, ref_id UNINDEXED, subject_id UNINDEXED, lesson_id UNINDEXED,
+                  title, body, display UNINDEXED,
+                  tokenize = 'unicode61 remove_diacritics 2')
+                """)
+            try db.create(table: "availability") { t in
+                t.primaryKey("weekday", .integer)                 // Calendar weekday: 1 = Sunday … 7 = Saturday
+                t.column("minutes", .integer).notNull()
+            }
+            try db.alter(table: "calendar_item") { t in
+                t.add(column: "estimate_minutes", .integer)
+                t.add(column: "completed_at", .datetime)
+                t.add(column: "external_ref", .text)
+            }
+            try db.create(table: "study_plan") { t in
+                t.primaryKey("id", .text)
+                t.column("created_at", .datetime).notNull()
+                t.column("status", .text).notNull()               // active | archived
+                t.column("first_day", .text).notNull()            // yyyy-MM-dd
+                t.column("days", .integer).notNull()
+                t.column("report_json", .text).notNull().defaults(to: "{}")
+            }
+            try db.create(table: "study_plan_item") { t in
+                t.primaryKey("id", .text)
+                t.column("plan_id", .text).notNull().indexed().references("study_plan", onDelete: .cascade)
+                t.column("day", .text).notNull().indexed()        // yyyy-MM-dd (local)
+                t.column("subject_id", .text).references("subject", onDelete: .cascade)
+                t.column("kind", .text).notNull()
+                t.column("ref_id", .text)
+                t.column("title", .text).notNull()
+                t.column("minutes", .integer).notNull()
+                t.column("sort", .integer).notNull()
+                t.column("deadline_day", .text)                   // last allowed day, if bound to a deadline
+                t.column("done_at", .datetime)
+                t.column("external_ref", .text)
+            }
+        }
         return m
     }
 }
