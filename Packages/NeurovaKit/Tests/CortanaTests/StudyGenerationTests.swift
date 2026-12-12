@@ -177,6 +177,34 @@ struct StudyGenEnv {
         #expect(prompt.contains("lesson 1") && prompt.contains("lesson 2"))
     }
 
+    @Test func quizzesTestUnderstandingNotWording() async throws {
+        let env = try StudyGenEnv(lessonCount: 1)
+        env.ai.configure { s in
+            s.quiz = { prompt in
+                let k = FakeStudyAI.keys(prompt)
+                let t = prompt.matches(of: /\[(t\d+)\]/).map { String($0.1) }
+                return """
+                {"questions":[
+                 {"kind":"short","prompt":"اگر C=100، I=40، G=60 و X−M=−20 باشد، GDP چقدر است؟","options":[],"answerIndex":-1,"answerBool":false,
+                  "answerText":"180","explanation":"جمع اجزا: 100+40+60−20.","source":"\(k[1])","topic":"GDP","skill":"apply"},
+                 {"kind":"mcq","prompt":"اگر واردات زیاد شود و بقیه ثابت بماند، GDP چه می‌شود؟","options":["کم می‌شود","زیاد می‌شود","تغییری نمی‌کند"],
+                  "answerIndex":0,"answerBool":false,"answerText":"","explanation":"M از GDP کم می‌شود.","source":"\(t.first ?? "t0")","topic":"GDP","skill":"analyze"}
+                ]}
+                """
+            }
+        }
+        let quizId = try env.learning.requestQuiz(subjectId: env.subject.id, lessonIds: [env.lessons[0].id], title: "Quiz", questionCount: 8)
+        await env.pipeline().runUntilIdle()
+        let qs = try env.learning.questions(quizId: quizId)
+        // An answer in new words with new numbers is not "ungrounded": it tests the concept the notes teach.
+        #expect(qs.map(\.skill) == [.apply, .analyze])
+        #expect(qs[0].answerText == "180")
+        // CORTANA's teaching is offered to quizzes as background; a question about it points to the block it explains.
+        let prompt = try #require(env.ai.state.withLock { $0.prompts.first })
+        #expect(prompt.contains("(CORTANA, explanation) AI note"))
+        #expect(qs[1].source.blockId == "lb1-0")
+    }
+
     @Test func aQuizWithNoUsableQuestionsFailsVisibly() async throws {
         let env = try StudyGenEnv(lessonCount: 1)
         env.ai.configure { s in s.quiz = { _ in #"{"questions":[{"kind":"true_false","prompt":"x","options":[],"answerIndex":-1,"answerBool":true,"answerText":"","explanation":"","source":"n99","topic":"x"}]}"# } }

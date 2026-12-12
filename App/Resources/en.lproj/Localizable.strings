@@ -800,3 +800,56 @@
 "game.keyIdea" = "Key idea";
 "game.examTip" = "Exam tip";
 "game.mistake" = "Common mistake";
+
+/* CORTANA teaches (D65) and keeps her work in step with edits (D66) */
+"teach.overview" = "Overview";
+"teach.deepDive" = "Deep dive";
+"teach.workedExample" = "Worked example";
+"teach.analogy" = "Analogy";
+"teach.connection" = "Connection";
+"teach.pitfall" = "Watch out";
+"teach.summary" = "Summary";
+"teach.example" = "Example";
+"teach.roadmap" = "Your path through this lesson";
+"teach.redo" = "Redo CORTANA's teaching";
+"teach.updating" = "CORTANA is updating her explanations and visuals for this lesson…";
+"visual.edit" = "Edit this visual";
+"visual.fix" = "Ask CORTANA to fix it";
+"visual.editTitle" = "Edit visual";
+"visual.title" = "Title";
+"visual.text" = "Text";
+"visual.formula" = "Formula (LaTeX)";
+"visual.columns" = "Columns";
+"visual.columnsHint" = "Column 1 | Column 2";
+"visual.points" = "Points (x y; x y; …)";
+"visual.items" = "Items";
+"visual.label" = "Label";
+"visual.detail" = "Detail (optional)";
+"visual.values" = "Values: a | b";
+"visual.addItem" = "Add item";
+"visual.removeItem" = "Remove item";
+"visual.remove" = "Remove visual";
+"visual.invalid" = "This visual can't be drawn like this. Check that it has enough items (a cycle needs 3–6, a tree at least 3).";
+"visual.fixTitle" = "Ask CORTANA to fix this visual";
+"visual.fixBody" = "Tell her what's wrong (optional). She redoes it from the current text of your notes.";
+"visual.fixSend" = "Ask CORTANA";
+"visual.fixOffShift" = "CORTANA is off shift: she'll do it on her next shift.";
+
+/* Quiz skills (D67) */
+"quiz.skills" = "How you think about it";
+"quiz.skill.recall" = "Remembering";
+"quiz.skill.understand" = "Understanding";
+"quiz.skill.apply" = "Applying";
+"quiz.skill.analyze" = "Analyzing";
+"quiz.skillScore" = "%@/%@";
+"quiz.gap.recall" = "Gap: the basic definitions and formulas. Review the lesson's key terms first.";
+"quiz.gap.understand" = "Gap: explaining why. Re-read CORTANA's deep dives and try to explain each idea in your own words.";
+"quiz.gap.apply" = "Gap: using it on new problems. Work through the worked examples, then try them with your own numbers.";
+"quiz.gap.analyze" = "Gap: connecting ideas and predicting effects. Look at the connections and ask \"what if this changes?\".";
+
+/* Several files at once = one session */
+"session.title" = "%@ files";
+"session.one" = "One session";
+"session.separate" = "Separately";
+"session.body" = "All pages go into this lesson in the order above, and CORTANA organizes them together.";
+"session.separateBody" = "Each file becomes its own import, and CORTANA suggests where each one belongs.";

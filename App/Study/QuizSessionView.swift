@@ -237,8 +237,39 @@ struct QuizSessionView: View {
                 Text(s("quiz.review", s.list(missedTopics))).nFont(.callout).foregroundStyle(Palette.textSecondary)
                     .multilineTextAlignment(.center).frame(maxWidth: 460)
             }
+            skillBreakdown
             Button(s("common.done")) { dismiss() }.buttonStyle(ClayButtonStyle()).keyboardShortcut(.defaultAction)
         }
         .padding(Metrics.xl)
+    }
+
+    /// How the student did per kind of thinking (D67), and the weakest one named as the gap to work on.
+    @ViewBuilder private var skillBreakdown: some View {
+        let rows: [(skill: QuestionSkill, score: Double, total: Int)] = QuestionSkill.allCases.compactMap { skill in
+            let qs = questions.filter { $0.skill == skill }
+            guard !qs.isEmpty else { return nil }
+            return (skill, qs.reduce(0) { $0 + (answers[$1.id]?.score ?? 0) }, qs.count)
+        }
+        if !rows.isEmpty {
+            VStack(alignment: .leading, spacing: Metrics.s) {
+                Text(s("quiz.skills")).nFont(.headline).foregroundStyle(Palette.textPrimary)
+                ForEach(rows, id: \.skill) { row in
+                    let ratio = row.score / Double(row.total)
+                    HStack(spacing: Metrics.m) {
+                        Text(s("quiz.skill.\(row.skill.rawValue)")).nFont(.callout).frame(width: 110, alignment: .leading)
+                        ProgressView(value: ratio).tint(ratio >= 0.7 ? Palette.teal : ratio >= 0.4 ? Palette.sun : Palette.coral)
+                        Text(s("quiz.skillScore", s.number(Int(row.score.rounded())), s.number(row.total)))
+                            .nFont(.caption).foregroundStyle(Palette.textSecondary).frame(width: 50, alignment: .trailing)
+                    }
+                }
+                if let weakest = rows.min(by: { $0.score / Double($0.total) < $1.score / Double($1.total) }),
+                   weakest.score / Double(weakest.total) < 0.7 {
+                    Label(s("quiz.gap.\(weakest.skill.rawValue)"), systemImage: "scope").nFont(.callout).foregroundStyle(Palette.coral)
+                        .padding(.top, 4)
+                }
+            }
+            .padding(Metrics.l).frame(maxWidth: 460)
+            .background(RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous).fill(Palette.surface))
+        }
     }
 }

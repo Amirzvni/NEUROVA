@@ -23,6 +23,8 @@ final class FakeAI: StructuredAI {
         var verifyReadings: [String: String] = [:]
         /// CORTANA's final decision per block id (settle step); unanswered ids keep their first reading.
         var settleTexts: [String: String] = [:]
+        var teachJSON = #"{"roadmap":[],"teaching":[]}"#
+        var refreshJSON = #"{"visuals":[],"checkpoints":[],"teaching":[]}"#
         var badJSON: Set<String> = []
         var composeJSON: String?
         /// Hang forever (ignoring cancellation, like a stuck process) on this call number of a kind, e.g. ["transcribe": 2].
@@ -44,7 +46,8 @@ final class FakeAI: StructuredAI {
     func structured(model: String, system: String, content: [ContentPart], schema: String,
                     workingDirectory: URL, timeout: TimeInterval) async throws -> (json: Data, model: String?) {
         let kind = system == Prompts.routeSystem ? "route" : system == Prompts.transcribeSystem ? "transcribe"
-            : system == Prompts.composeSystem ? "compose" : system == Prompts.settleSystem ? "settle" : "verify"
+            : system == Prompts.composeSystem ? "compose" : system == Prompts.settleSystem ? "settle"
+            : system == Prompts.teachSystem ? "teach" : system == Prompts.refreshSystem ? "refresh" : "verify"
         let text = content.compactMap { if case .text(let t) = $0 { t } else { nil } }.joined()
         let (failure, s, hang): (ClaudeFailure?, State, Bool) = state.withLock { st in
             st.calls[kind, default: 0] += 1
@@ -67,6 +70,8 @@ final class FakeAI: StructuredAI {
             return (Data(s.transcribeJSON.utf8), model)
         case "compose":
             return (Data((s.composeJSON ?? #"{"sections":[],"enrichment":[]}"#).utf8), model)
+        case "teach": return (Data(s.teachJSON.utf8), model)
+        case "refresh": return (Data(s.refreshJSON.utf8), model)
         case "settle":
             let items = s.settleTexts.map { ["id": $0.key, "text": $0.value, "latex": $0.value, "note": "decided"] }
             return (try JSONSerialization.data(withJSONObject: ["items": items]), model)

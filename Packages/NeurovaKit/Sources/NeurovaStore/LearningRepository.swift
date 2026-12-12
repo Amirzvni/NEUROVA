@@ -34,6 +34,7 @@ public struct NewQuestion: Sendable, Equatable {
     public var explanation: String
     public var source: StudySource
     public var topic: String?
+    public var skill: QuestionSkill? = nil
     public init(kind: QuestionKind, prompt: String, options: [String] = [], answerIndex: Int? = nil, answerBool: Bool? = nil,
                 answerText: String? = nil, explanation: String, source: StudySource, topic: String?) {
         self.kind = kind; self.prompt = prompt; self.options = options; self.answerIndex = answerIndex; self.answerBool = answerBool
@@ -317,9 +318,9 @@ public struct LearningRepository: Sendable {
             let topicId = try q.topic.flatMap { try topicId(db, subjectId: subjectId, name: $0) }
             try db.execute(sql: """
                 INSERT INTO quiz_question(id, quiz_id, ordinal, kind, prompt, options_json, answer_index, answer_bool, answer_text,
-                  explanation, lesson_id, block_id, topic_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                  explanation, lesson_id, block_id, topic_id, skill) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """, arguments: [UUID().uuidString, quizId, i, q.kind.rawValue, q.prompt, try json(q.options), q.answerIndex, q.answerBool,
-                                 q.answerText, q.explanation, q.source.lessonId, q.source.blockId, topicId])
+                                 q.answerText, q.explanation, q.source.lessonId, q.source.blockId, topicId, q.skill?.rawValue])
         }
     }
 
@@ -580,7 +581,7 @@ public struct LearningRepository: Sendable {
                      prompt: row["prompt"], options: (try? JSONDecoder().decode([String].self, from: Data((row["options_json"] as String).utf8))) ?? [],
                      answerIndex: row["answer_index"], answerBool: row["answer_bool"], answerText: row["answer_text"],
                      explanation: row["explanation"], source: StudySource(lessonId: row["lesson_id"], blockId: row["block_id"]),
-                     topic: row["topic_name"])
+                     topic: row["topic_name"], skill: (row["skill"] as String?).flatMap(QuestionSkill.init(rawValue:)))
     }
 
     static func subjectName(_ db: Database, _ id: String) throws -> String {

@@ -46,8 +46,11 @@ let composeJSON = #"""
         await p.runUntilIdle()
         reading = try #require(try lessons.reading(lessonId))
         let v = try #require(reading.version)
-        #expect(v.createdBy == .cortana && v.number == 2)
-        #expect(v.report?.isClean == true)
+        // v2: CORTANA organized it; v3: she added the teaching layer on top (D65), with the lecture unchanged.
+        #expect(v.createdBy == .cortana && v.number == 3 && v.note == "teach")
+        let composed = try #require(try lessons.versions(lessonId).first { $0.number == 2 })
+        #expect(composed.createdBy == .cortana && composed.lecture == v.lecture)
+        #expect(composed.report?.isClean == true)
         #expect(v.lecture.sections.first?.title == "تولید ناخالص داخلی")
         #expect(v.enrichment.blocks.map(\.text) == ["X − M یعنی خالص صادرات."])
         #expect(v.lecture.blocks.allSatisfy { !$0.sources.isEmpty })        // every lecture block traces to handwriting
@@ -88,12 +91,12 @@ let composeJSON = #"""
         await p.runUntilIdle()
         let lessons = LessonContentRepository(env.db)
         let all = try lessons.versions(lessonId)
-        #expect(all.map(\.number) == [2, 1])
-        try lessons.restore(all[1].id)
+        #expect(all.map(\.number) == [3, 2, 1])
+        try lessons.restore(all[2].id)
         let now = try lessons.versions(lessonId)
-        #expect(now.map(\.number) == [3, 2, 1])
-        #expect(now[0].createdBy == .restore && now[0].lecture == all[1].lecture)
-        #expect(now[1].lecture == all[0].lecture)                            // v2 untouched
+        #expect(now.map(\.number) == [4, 3, 2, 1])
+        #expect(now[0].createdBy == .restore && now[0].lecture == all[2].lecture)
+        #expect(now[1].lecture == all[0].lecture)                            // v3 untouched
     }
 
     @Test func personalLayerAndReadingAids() async throws {
@@ -174,19 +177,148 @@ let composeJSON = #"""
         #expect(v.lecture.blocks.map(\.text) == ["تولید ناخالص داخلی", "GDP = C + I + G + (X − M)"])
     }
 
+    /// A lesson as older versions of NEUROVA left it: organized by CORTANA, but with no design at all.
+    static func legacyLesson(_ env: Env, _ p: ImportPipeline) async throws -> String {
+        let item = try env.imports.enqueue(fileAt: try env.makePNG())
+        try env.imports.setDestination(item.id, env.newLesson())
+        await p.runUntilIdle()
+        let lessonId = try #require(try env.imports.item(item.id)?.lessonId)
+        let current = try #require(try LessonContentRepository(env.db).current(lessonId))
+        try await env.db.writer.write { db in
+            try LessonContentRepository.addVersion(db, lessonId: lessonId, lecture: current.lecture, enrichment: EnrichmentLayer(), by: .cortana)
+        }
+        return lessonId
+    }
+
     @Test func lessonsWithoutADesignGetOneOnce() async throws {
         let env = try Env()
-        env.ai.configure { $0.transcribeJSON = twoBlocks }                      // compose returns no design
+        env.ai.configure { $0.transcribeJSON = twoBlocks }
+        let p = env.pipeline()
+        let lessonId = try await Self.legacyLesson(env, p)
+        #expect(try await p.designLegacyLessons() == 1)
+        #expect(try await p.designLegacyLessons() == 0)                         // queued already
+        env.ai.configure { $0.composeJSON = Self.designedCompose }
+        await p.runUntilIdle()
+        #expect(try LessonContentRepository(env.db).current(lessonId)?.enrichment.design?.visuals.isEmpty == false)
+        #expect(try await p.designLegacyLessons() == 0)                         // designed now
+        #expect(try await p.teachLegacyLessons() == 0)                          // and taught right after compose
+    }
+}
+
+@Suite(.timeLimit(.minutes(1))) struct TeachingTests {
+    static let teachJSON = #"""
+    {"roadmap":[{"title":"اجزای GDP","detail":"می‌توانی GDP را حساب کنی.","section":0},{"title":"بعدی: تورم"}],
+     "teaching":[
+      {"anchor":"k1","kind":"overview","text":"در این بخش می‌فهمیم **GDP** چیست و چرا مهم است."},
+      {"anchor":"k2","kind":"workedExample","text":"۱. C = 50\n۲. I = 20\n۳. GDP = 50 + 20 = 70","latex":"GDP = 70"},
+      {"anchor":"k2","kind":"pitfall","text":"خالص صادرات می‌تواند منفی باشد."},
+      {"anchor":"k99","kind":"summary","text":"نامعتبر"},
+      {"anchor":"k2","kind":"poem","text":"نوع ناشناخته"}]}
+    """#
+
+    @Test func cortanaTeachesBeyondTheNotesWithoutTouchingThem() async throws {
+        let env = try Env()
+        env.ai.configure { $0.transcribeJSON = twoBlocks; $0.composeJSON = LessonDesignTests.designedCompose; $0.teachJSON = Self.teachJSON }
+        let item = try env.imports.enqueue(fileAt: try env.makePNG())
+        try env.imports.setDestination(item.id, env.newLesson())
+        await env.pipeline().runUntilIdle()
+        let lessonId = try #require(try env.imports.item(item.id)?.lessonId)
+        let lessons = LessonContentRepository(env.db)
+        let v = try #require(try lessons.current(lessonId))
+        let composed = try #require(try lessons.versions(lessonId).first { $0.number == 2 })
+        #expect(v.note == "teach" && v.lecture == composed.lecture)            // the student's words are untouched
+        #expect(v.enrichment.blocks.map(\.kind) == [.overview, .workedExample, .pitfall])   // unknown key/kind dropped
+        let design = try #require(v.enrichment.design)
+        #expect(design.generation == 2)
+        #expect(design.roadmap?.map(\.title) == ["اجزای GDP", "بعدی: تورم"])
+        #expect(design.roadmap?.first?.sectionId == v.lecture.sections.first?.id && design.roadmap?.last?.sectionId == nil)
+        #expect(design.visuals == composed.enrichment.design?.visuals)          // compose's visuals kept
+        #expect(env.ai.calls("teach") == 1)
+    }
+
+    @Test func editingABlockRefreshesOnlyWhatCortanaMadeFromIt() async throws {
+        let env = try Env()
+        env.ai.configure { $0.transcribeJSON = twoBlocks; $0.composeJSON = LessonDesignTests.designedCompose; $0.teachJSON = Self.teachJSON }
         let item = try env.imports.enqueue(fileAt: try env.makePNG())
         try env.imports.setDestination(item.id, env.newLesson())
         let p = env.pipeline()
         await p.runUntilIdle()
-        #expect(try await p.designLegacyLessons() == 1)
-        #expect(try await p.designLegacyLessons() == 0)                         // queued already
-        env.ai.configure { $0.composeJSON = Self.designedCompose.replacingOccurrences(of: "\"u1\"", with: "\"u1\"") }
+        let lessonId = try #require(try env.imports.item(item.id)?.lessonId)
+        let lessons = LessonContentRepository(env.db)
+        let before = try #require(try lessons.current(lessonId))
+        let formula = try #require(before.lecture.blocks.last)
+        let heading = try #require(before.lecture.blocks.first)
+        let headingVisuals = before.enrichment.design?.visuals.filter { $0.anchorBlockId == heading.id }
+
+        // The student fixes the formula. CORTANA's work about the formula is now out of date; the rest is not.
+        var edited = formula
+        edited.text = "GDP = C + I + G + NX"; edited.latex = "GDP = C + I + G + NX"
+        try lessons.updateLectureBlock(lessonId: lessonId, edited)
+        #expect(try lessons.current(lessonId)?.enrichment.design?.staleBlockIds(in: try #require(try lessons.current(lessonId)).lecture) == [formula.id])
+        env.ai.configure {
+            $0.refreshJSON = #"""
+            {"visuals":[{"anchor":"k2","kind":"formulaParts","title":"اجزا","latex":"GDP = C + I + G + NX",
+               "items":[{"label":"مصرف","latex":"C"},{"label":"خالص صادرات","latex":"NX"}]},
+              {"anchor":"k1","kind":"keyIdea","text":"must be ignored: not a target"}],
+             "checkpoints":[{"anchor":"k2","question":"NX چیست؟","options":["خالص صادرات","مصرف"],"answer":0,"explanation":"صادرات منهای واردات."}],
+             "teaching":[{"anchor":"k2","kind":"workedExample","text":"۱. NX = X − M"}]}
+            """#
+        }
+        env.advance(10)                                                       // past the short refresh delay
+        await p.runUntilIdle()
+        let after = try #require(try lessons.current(lessonId))
+        #expect(after.createdBy == .cortana && after.note == "refresh")
+        #expect(after.lecture.blocks.last?.text == "GDP = C + I + G + NX")      // the student's edit stays
+        let design = try #require(after.enrichment.design)
+        #expect(design.staleBlockIds(in: after.lecture).isEmpty)
+        #expect(design.visuals.filter { $0.anchorBlockId == formula.id }.map(\.latex) == ["GDP = C + I + G + NX"])
+        #expect(design.visuals.filter { $0.anchorBlockId == heading.id } == headingVisuals)   // untouched
+        #expect(design.checkpoints.map(\.question) == ["NX چیست؟"])
+        #expect(after.enrichment.blocks.filter { $0.anchorBlockId == formula.id }.map(\.text) == ["۱. NX = X − M"])
+        #expect(after.enrichment.blocks.contains { $0.anchorBlockId == heading.id && $0.kind == .overview })
+        #expect(env.ai.calls("refresh") == 1)
+    }
+
+    @Test func theStudentCanAskCortanaToFixOneVisual() async throws {
+        let env = try Env()
+        env.ai.configure { $0.transcribeJSON = twoBlocks; $0.composeJSON = LessonDesignTests.designedCompose }
+        let item = try env.imports.enqueue(fileAt: try env.makePNG())
+        try env.imports.setDestination(item.id, env.newLesson())
+        let p = env.pipeline()
         await p.runUntilIdle()
         let lessonId = try #require(try env.imports.item(item.id)?.lessonId)
-        #expect(try LessonContentRepository(env.db).current(lessonId)?.enrichment.design != nil)
-        #expect(try await p.designLegacyLessons() == 0)                         // designed now
+        let lessons = LessonContentRepository(env.db)
+        let before = try #require(try lessons.current(lessonId)?.enrichment.design)
+        let target = try #require(before.visuals.first { $0.kind == .formulaParts })
+        env.ai.configure {
+            $0.refreshJSON = #"{"visuals":[{"anchor":"k2","kind":"formulaParts","title":"درست‌شده","latex":"GDP = C + I + G + (X - M)","items":[{"label":"مصرف","latex":"C"},{"label":"واردات","latex":"M"}]}],"checkpoints":[],"teaching":[]}"#
+        }
+        try await p.requestVisualFix(lessonId: lessonId, visualId: target.id, note: "M را جا انداختی")
+        await p.runUntilIdle()
+        let after = try #require(try lessons.current(lessonId)?.enrichment.design)
+        #expect(after.visuals.count == before.visuals.count)
+        let i = try #require(before.visuals.firstIndex { $0.id == target.id })
+        #expect(after.visuals[i].title == "درست‌شده")                           // replaced in place
+        #expect(after.checkpoints == before.checkpoints)
+        let request = env.ai.state.withLock { $0.lastContent["refresh"] }?.compactMap { if case .text(let t) = $0 { t } else { nil } }.joined() ?? ""
+        #expect(request.contains("<request>M را جا انداختی</request>"))
+    }
+
+    @Test func manualVisualEditsAreTheStudentsVersion() async throws {
+        let env = try Env()
+        env.ai.configure { $0.transcribeJSON = twoBlocks; $0.composeJSON = LessonDesignTests.designedCompose }
+        let item = try env.imports.enqueue(fileAt: try env.makePNG())
+        try env.imports.setDestination(item.id, env.newLesson())
+        await env.pipeline().runUntilIdle()
+        let lessonId = try #require(try env.imports.item(item.id)?.lessonId)
+        let lessons = LessonContentRepository(env.db)
+        var visual = try #require(try lessons.current(lessonId)?.enrichment.design?.visuals.first)
+        visual.title = "عنوان من"
+        try lessons.updateVisual(lessonId: lessonId, visual, removing: visual.id)
+        let v = try #require(try lessons.current(lessonId))
+        #expect(v.createdBy == .user && v.enrichment.design?.visuals.first?.title == "عنوان من")
+        try lessons.updateVisual(lessonId: lessonId, nil, removing: visual.id)
+        #expect(try lessons.current(lessonId)?.enrichment.design?.visuals.contains { $0.id == visual.id } == false)
+        #expect(try lessons.versions(lessonId).count == 5)                      // import, compose, teach, edit, remove
     }
 }

@@ -46,6 +46,7 @@ public enum LessonHTML {
         var body = design != nil ? ClayArt.defs : ""
         if gamified { body += DesignHTML.hud(levels: lecture.sections.count, game: game, labels: gameLabels) }
         body += "<header><h1 dir=\"auto\">\(inline(title))</h1><p class=\"sub\" dir=\"auto\">\(escape(subtitle))</p></header>\n"
+        if prefs.showEnrichment, let steps = design?.roadmap { body += DesignHTML.roadmap(steps, labels: gameLabels) }
         for (_, note) in (notesByAnchor[""] ?? []).enumerated() { body += noteHTML(note, labels) }
         for (index, section) in lecture.sections.enumerated() {
             let style = design?.sections[section.id]
@@ -67,7 +68,7 @@ public enum LessonHTML {
                     let shownTex = (block.latex ?? (block.type == .formula ? block.text : "")).filter { !$0.isWhitespace }
                     let extra = (visualsByAnchor[block.id] ?? []).map {
                         DesignHTML.visual($0, labels: labels, game: gameLabels,
-                                          formulaShown: !shownTex.isEmpty && $0.latex?.filter { !$0.isWhitespace } == shownTex)
+                                          formulaShown: !shownTex.isEmpty && $0.latex?.filter { !$0.isWhitespace } == shownTex, tools: !forPrint)
                     }.joined()
                         + (checksByAnchor[block.id] ?? []).map { DesignHTML.checkpoint($0, answered: game.answered[$0.id], game: gameLabels) }.joined()
                     if isList { afterList += extra } else { body += extra }
@@ -78,7 +79,7 @@ public enum LessonHTML {
                     continue
                 }
                 body += blockHTML(block, highlighted: highlighted.contains(block.id), labels: labels, forPrint: forPrint)
-                for e in enrichmentByAnchor[block.id] ?? [] { body += enrichmentHTML(e, labels, inList: isList) }
+                for e in enrichmentByAnchor[block.id] ?? [] { body += enrichmentHTML(e, labels, inList: isList, kinds: gameLabels.kinds) }
                 for n in notesByAnchor[block.id] ?? [] { body += noteHTML(n, labels, inList: isList) }
             }
             if listOpen { body += "</ul>\n" }
@@ -137,10 +138,13 @@ public enum LessonHTML {
         return "<\(tag) class=\"\(cls)\" id=\"b-\(attr(b.id))\" data-block=\"\(attr(b.id))\" dir=\"auto\">\(tools)\(content)</\(tag)>\n"
     }
 
-    static func enrichmentHTML(_ e: EnrichmentBlock, _ labels: ReaderLabels, inList: Bool = false) -> String {
+    static func enrichmentHTML(_ e: EnrichmentBlock, _ labels: ReaderLabels, inList: Bool = false, kinds: [String: String] = [:]) -> String {
         let tag = inList ? "li" : "div"
         let math = e.latex.map { "<div class=\"md\" data-tex=\"\(attr($0))\"></div>" } ?? ""
-        return "<\(tag) class=\"layer-enrichment\" id=\"e-\(attr(e.id))\" data-enrichment=\"\(attr(e.id))\" dir=\"auto\"><span class=\"badge\" dir=\"ltr\">✦ \(escape(labels.cortana))</span> \(inline(e.text))\(math)</\(tag)>\n"
+        // The teaching kinds (D65) get their own card and a name; the short ones stay a single line.
+        let name = kinds[e.kind.rawValue].map { "<b class=\"tk-name\">\(escape($0))</b>" } ?? ""
+        let long = e.text.count > 160 || e.text.contains("\n")
+        return "<\(tag) class=\"layer-enrichment k-\(e.kind.rawValue)\(long ? " long" : "")\" id=\"e-\(attr(e.id))\" data-enrichment=\"\(attr(e.id))\" dir=\"auto\"><span class=\"badge\"><bdi dir=\"ltr\">✦ \(escape(labels.cortana))</bdi></span>\(name) \(inline(e.text))\(math)</\(tag)>\n"
     }
 
     static func noteHTML(_ n: ReaderNote, _ labels: ReaderLabels, inList: Bool = false) -> String {
@@ -290,8 +294,10 @@ public enum LessonHTML {
         .badge{font-size:.72em;font-weight:700;letter-spacing:.02em;margin-inline-end:.4em;opacity:.85}
         .layer-enrichment .badge{color:var(--ai-edge)}
         .layer-note .badge{color:var(--note-edge)}
-        .tools{position:absolute;inset-inline-end:-2.6rem;top:.1rem;display:flex;opacity:0;flex-direction:column;gap:2px;transition:opacity .15s}
-        .block:hover .tools,.tools:focus-within{opacity:1}
+        .tools{position:absolute;inset-inline-end:.3rem;top:-1.05rem;z-index:3;display:flex;flex-direction:row;gap:3px;padding:3px;
+          border-radius:10px;background:var(--bg);box-shadow:0 3px 12px rgba(20,33,61,.18);opacity:0;pointer-events:none;transition:opacity .15s}
+        .block:hover .tools,.tools:focus-within{opacity:1;pointer-events:auto}
+        .block:hover{background:var(--ai)}
         .tools button{border:none;background:var(--ai);color:var(--accent);border-radius:6px;width:1.7rem;height:1.7rem;
           cursor:pointer;font-size:.8rem;padding:0}
         mark.find{background:#FFC23D;color:#14213D;border-radius:3px}
@@ -302,6 +308,30 @@ public enum LessonHTML {
 
     /// The game-like design: clay cards, levels, diagrams, checkpoints. Colours come from the NEUROVA palette.
     static let designCSS = """
+    .layer-enrichment.long{padding:.8rem 1rem;line-height:1.75}
+    .tk-name{display:inline-block;font-size:.78em;margin-inline-end:.35em;color:var(--ai-edge)}
+    .k-overview{background:linear-gradient(135deg,rgba(47,123,255,.13),rgba(25,195,177,.10));border-inline-start-color:#2F7BFF}
+    .k-deepDive{background:rgba(139,92,246,.10);border-inline-start-color:#8B5CF6}.k-deepDive .tk-name{color:#6A3FD1}
+    .k-workedExample{background:rgba(25,195,177,.11);border-inline-start-color:#19C3B1}.k-workedExample .tk-name{color:#0E8F82}
+    .k-analogy{background:rgba(255,194,61,.16);border-inline-start-color:#E09F12}.k-analogy .tk-name{color:#B8800A}
+    .k-connection{background:rgba(47,123,255,.08);border-inline-start-color:#5E9BFF;border-inline-start-style:dashed}
+    .k-pitfall{background:rgba(255,107,107,.11);border-inline-start-color:#FF6B6B}.k-pitfall .tk-name{color:#D94848}
+    .k-summary{background:rgba(74,222,128,.13);border-inline-start-color:#22B35A}.k-summary .tk-name{color:#17863F}
+    .roadmap{margin:0 0 2rem;padding:1rem 1.1rem;border-radius:20px;background:var(--ai);box-shadow:0 5px 0 rgba(47,123,255,.15)}
+    .roadmap .rm-title{display:block;font-size:.85em;color:var(--accent);margin-bottom:.6rem}
+    .roadmap ol{list-style:none;margin:0;padding:0;position:relative}
+    .roadmap ol::before{content:"";position:absolute;inset-inline-start:.85rem;top:.9rem;bottom:.9rem;width:3px;border-radius:2px;
+      background:linear-gradient(#2F7BFF,#19C3B1)}
+    .roadmap li{position:relative;display:flex;gap:.7rem;align-items:flex-start;margin:.45rem 0;font-size:.9em}
+    .roadmap li[data-goto]{cursor:pointer}
+    .roadmap li[data-goto]:hover b{color:var(--accent)}
+    .rm-dot{flex:none;width:1.75rem;height:1.75rem;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:.8em;
+      color:#fff;background:#2F7BFF;box-shadow:0 3px 0 #1D56C9;position:relative}
+    .vtools{position:absolute;top:.5rem;inset-inline-start:.6rem;display:flex;gap:3px;opacity:0;transition:opacity .15s;z-index:2}
+    figure.viz:hover .vtools,.callout:hover .vtools,.vtools:focus-within{opacity:1}
+    .vtools button{border:none;background:var(--bg);color:var(--accent);border-radius:7px;width:1.7rem;height:1.7rem;cursor:pointer;
+      font-size:.8rem;padding:0;box-shadow:0 2px 6px rgba(20,33,61,.15)}
+    .callout{position:relative}
     .acc-blue{--acc:#2F7BFF;--acc-lip:#1D56C9;--acc-soft:rgba(47,123,255,.12)}
     .acc-teal{--acc:#19C3B1;--acc-lip:#0E8F82;--acc-soft:rgba(25,195,177,.13)}
     .acc-coral{--acc:#FF6B6B;--acc-lip:#D94848;--acc-soft:rgba(255,107,107,.12)}
@@ -429,6 +459,10 @@ public enum LessonHTML {
       }
       function post(msg){ try { window.webkit.messageHandlers.neurova.postMessage(msg); } catch(e){} }
       document.addEventListener('click', function(ev){
+        var vbtn = ev.target.closest('button[data-vact]');
+        if (vbtn) { var fig = vbtn.closest('[data-visual]'); post({act: 'visual', id: fig.getAttribute('data-visual'), op: vbtn.getAttribute('data-vact')}); ev.preventDefault(); return; }
+        var stop = ev.target.closest('.roadmap li[data-goto]');
+        if (stop) { window.neurovaScrollTo(stop.getAttribute('data-goto')); return; }
         var btn = ev.target.closest('button[data-act]');
         if (btn) { var b = btn.closest('[data-block]'); post({act: btn.getAttribute('data-act'), block: b.getAttribute('data-block')}); ev.preventDefault(); return; }
         var note = ev.target.closest('[data-note]');

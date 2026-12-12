@@ -35,7 +35,7 @@ extension AppModel {
         })
         pipeline = p
         // Imports left waiting for the old verification questions go back to CORTANA to settle (D55).
-        Task { _ = try? await p.settleLegacyReviews(); _ = try? await p.designLegacyLessons() }
+        Task { _ = try? await p.settleLegacyReviews(); _ = try? await p.designLegacyLessons(); _ = try? await p.teachLegacyLessons() }
         inboxTask = Task { [weak self] in
             do {
                 for try await rows in ImportRepository(database).observeInbox() { self?.inbox = rows }
@@ -62,7 +62,8 @@ extension AppModel {
     func importFiles(_ urls: [URL], intoLesson lessonId: String? = nil) {
         guard let repo = importRepository else { return }
         var added = 0
-        for url in urls where !url.hasDirectoryPath {
+        // Pages of a session keep their order (IMG_2 before IMG_10), so the lesson reads in the right order.
+        for url in SessionImportSheet.ordered(urls) where !url.hasDirectoryPath {
             guard let item = try? repo.enqueue(fileAt: url) else { continue }
             added += 1
             if let lessonId { try? repo.setDestination(item.id, .existingLesson(lessonId: lessonId)) }

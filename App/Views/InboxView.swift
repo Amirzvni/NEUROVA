@@ -11,6 +11,9 @@ struct InboxView: View {
     @State private var showPaste = false
     @State private var destinationFor: ImportSummary?
     @State private var confirmDiscard: ImportSummary?
+    /// Several files picked or dropped together: ask whether they are one session.
+    @State private var session: SessionFiles?
+    struct SessionFiles: Identifiable { let id = UUID(); let urls: [URL] }
 
     static let types: [UTType] = [.pdf, .png, .jpeg, .heic, .plainText]
 
@@ -50,6 +53,10 @@ struct InboxView: View {
         .background(Palette.background)
         .sheet(isPresented: $showPaste) { PasteTextSheet().environment(model).environment(\.strings, s) }
         .sheet(item: $destinationFor) { row in DestinationSheet(row: row).environment(model).environment(\.strings, s) }
+        .sheet(item: $session) { batch in
+            SessionImportSheet(urls: batch.urls).environment(model).environment(\.strings, s)
+                .environment(\.layoutDirection, s.language.isRightToLeft ? .rightToLeft : .leftToRight)
+        }
         .confirmationDialog(confirmDiscard.map { s("inbox.discardTitle", s.isolate($0.item.displayName)) } ?? "",
                             isPresented: Binding(get: { confirmDiscard != nil }, set: { if !$0 { confirmDiscard = nil } }),
                             titleVisibility: .visible, presenting: confirmDiscard) { row in
@@ -82,7 +89,7 @@ struct InboxView: View {
                     else if let data = try? await p.loadItem(forTypeIdentifier: UTType.fileURL.identifier) as? Data,
                             let url = URL(dataRepresentation: data, relativeTo: nil) { urls.append(url) }
                 }
-                model.importFiles(urls)
+                take(urls)
             }
             return true
         }
@@ -93,7 +100,12 @@ struct InboxView: View {
         panel.allowsMultipleSelection = true
         panel.canChooseDirectories = false
         panel.allowedContentTypes = Self.types
-        if panel.runModal() == .OK { model.importFiles(panel.urls) }
+        if panel.runModal() == .OK { take(panel.urls) }
+    }
+
+    private func take(_ urls: [URL]) {
+        let files = urls.filter { !$0.hasDirectoryPath }
+        if files.count > 1 { session = SessionFiles(urls: files) } else { model.importFiles(files) }
     }
 }
 

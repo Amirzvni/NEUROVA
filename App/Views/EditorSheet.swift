@@ -29,6 +29,7 @@ struct FormChrome<Fields: View>: View {
     let error: String?
     var destructiveTitle: String? = nil
     var onDestructive: (() -> Void)? = nil
+    var saveTitle: String? = nil
     let onSave: () -> Void
     @ViewBuilder var fields: () -> Fields
     @Environment(\.dismiss) private var dismiss
@@ -49,7 +50,7 @@ struct FormChrome<Fields: View>: View {
                 Button(s("common.cancel")) { dismiss() }
                     .keyboardShortcut(.cancelAction)
                     .buttonStyle(ClaySecondaryButtonStyle())
-                Button(s("common.save"), action: onSave)
+                Button(saveTitle ?? s("common.save"), action: onSave)
                     .keyboardShortcut(.defaultAction)
                     .buttonStyle(ClayButtonStyle())
             }

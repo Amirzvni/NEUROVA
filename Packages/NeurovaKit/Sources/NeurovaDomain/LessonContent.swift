@@ -41,6 +41,8 @@ public struct LectureLayer: Codable, Hashable, Sendable {
 
 public enum EnrichmentKind: String, Codable, Sendable, CaseIterable {
     case explanation, example, clarification
+    // The teaching layer (D65): CORTANA goes beyond the notes, clearly as herself.
+    case overview, deepDive, workedExample, analogy, connection, pitfall, summary
 }
 
 /// LAYER 2 — CORTANA's short additions. Always anchored to a lecture block, always visibly separate.
@@ -275,6 +277,7 @@ public enum CompositionValidator {
             c.id = "cp-\(i)-\(UUID().uuidString.prefix(6))"; c.anchorBlockId = anchor
             design.checkpoints.append(c)
         }
+        design.markFresh(lecture)            // so the student's later edits can be detected and refreshed (D66)
         if !design.isEmpty { enrichment.design = design }
         return (lecture, enrichment, report)
     }

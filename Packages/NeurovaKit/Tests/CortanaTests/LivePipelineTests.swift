@@ -162,3 +162,144 @@ struct LiveDesignTests {
         }
     }
 }
+
+/// Opt-in: teaching pass, refresh after an edit, and a comprehension quiz on a real lesson.
+@Suite(.enabled(if: ProcessInfo.processInfo.environment["NEUROVA_LIVE_CLAUDE"] == "1"
+                && ProcessInfo.processInfo.environment["NEUROVA_LIVE_FILE"] != nil), .timeLimit(.minutes(40)))
+struct LiveTeachingTests {
+    @Test func cortanaTeachesRefreshesAndQuizzesForUnderstanding() async throws {
+        let env = ProcessInfo.processInfo.environment
+        let paths = AppPaths(root: FileManager.default.temporaryDirectory.appendingPathComponent("live-\(UUID().uuidString)"))
+        let (db, _) = try AppDatabase.open(paths: paths)
+        let lib = LibraryRepository(db)
+        let c = try lib.save(Campus(name: "دانشگاه"))
+        let t = try lib.save(Term(campusId: c.id, name: "پاییز"))
+        let s = try lib.save(Subject(termId: t.id, name: "مدیریت سرمایه‌گذاری", primaryLanguage: .persian))
+        let engine = ClaudeEngine(executable: try #require(ClaudeLocator.locate()))
+        let model = env["NEUROVA_LIVE_MODEL"] ?? "claude-opus-5-5"
+        let pipeline = ImportPipeline(database: db, paths: paths, ai: engine, modelProvider: { model }, replyLanguage: { "Persian" })
+        let imports = ImportRepository(db)
+        let item = try imports.enqueue(fileAt: URL(fileURLWithPath: env["NEUROVA_LIVE_FILE"]!))
+        try imports.setDestination(item.id, .newLesson(subjectId: s.id, number: 1, title: "جلسه ۱"))
+        let lessons = LessonContentRepository(db)
+        var lessonId = ""
+        let start = Date()
+        for _ in 0..<120 {
+            await pipeline.runUntilIdle()
+            if let id = try imports.item(item.id)?.lessonId, try lessons.current(id)?.note == "teach" { lessonId = id; break }
+            try await Task.sleep(for: .seconds(5))
+        }
+        let v = try #require(try lessons.current(lessonId))
+        print("LIVE taught after \(Int(Date().timeIntervalSince(start)))s: \(v.enrichment.blocks.count) items, \(v.enrichment.wordCount) words (notes: \(v.lecture.wordCount) words)")
+        for step in v.enrichment.design?.roadmap ?? [] { print("LIVE roadmap • \(step.title) — \(step.detail ?? "")") }
+        for e in v.enrichment.blocks { print("LIVE teach [\(e.kind.rawValue)] \(e.text.prefix(160).replacingOccurrences(of: "\n", with: " ⏎ "))") }
+        #expect(v.enrichment.wordCount > v.lecture.wordCount)              // goes well beyond the notes
+        #expect(Set(v.enrichment.blocks.map(\.kind)).count >= 4)
+
+        // Edit a block that CORTANA made visuals from; her work about it must follow.
+        let design = try #require(v.enrichment.design)
+        let anchor = try #require(design.visuals.first?.anchorBlockId ?? v.lecture.blocks.first?.id)
+        var block = try #require(v.lecture.blocks.first { $0.id == anchor })
+        block.text += " (اصلاح: تحلیل تکنیکال فقط زمان ورود و خروج را مشخص می‌کند)"
+        try lessons.updateLectureBlock(lessonId: lessonId, block)
+        try await Task.sleep(for: .seconds(9))
+        await pipeline.runUntilIdle()
+        let r = try #require(try lessons.current(lessonId))
+        print("LIVE after edit: version by \(r.createdBy) note=\(r.note ?? "-"); stale now: \(r.enrichment.design?.staleBlockIds(in: r.lecture).count ?? -1)")
+        for vis in r.enrichment.design?.visuals.filter({ $0.anchorBlockId == anchor }) ?? [] {
+            print("LIVE refreshed visual \(vis.kind) «\(vis.title ?? "")»: \(vis.items.map(\.label))")
+        }
+        #expect(r.note == "refresh" && r.enrichment.design?.staleBlockIds(in: r.lecture).isEmpty == true)
+
+        // A comprehension quiz.
+        let learning = LearningRepository(db)
+        let quizId = try learning.requestQuiz(subjectId: s.id, lessonIds: [lessonId], title: "Quiz", questionCount: 8)
+        await pipeline.runUntilIdle()
+        let qs = try learning.questions(quizId: quizId)
+        for q in qs {
+            print("LIVE Q [\(q.skill?.rawValue ?? "-")/\(q.kind.rawValue)] \(q.prompt)")
+            if !q.options.isEmpty { print("      options: \(q.options) ✓\(q.answerIndex ?? -1)") }
+            if let a = q.answerText { print("      answer: \(a)") }
+        }
+        #expect(qs.count >= 5)
+        #expect(qs.filter { $0.skill == .recall }.count * 3 <= qs.count)  // mostly beyond recall
+    }
+}
+
+/// Opt-in: builds a demo library from synthetic (non-personal) course notes, processed by the real CORTANA,
+/// for README screenshots. NEUROVA_LIVE_CLAUDE=1 NEUROVA_DEMO_ROOT=/path swift test --filter DemoLibrary
+@Suite(.enabled(if: ProcessInfo.processInfo.environment["NEUROVA_LIVE_CLAUDE"] == "1"
+                && ProcessInfo.processInfo.environment["NEUROVA_DEMO_ROOT"] != nil), .timeLimit(.minutes(60)))
+struct DemoLibrary {
+    static let notes: [(subject: Int, title: String, text: String)] = [
+        (0, "تولید ناخالص داخلی", """
+        تولید ناخالص داخلی (GDP)
+        تعریف: ارزش بازاری همه‌ی کالاها و خدمات نهایی که در یک دوره‌ی زمانی معین در داخل کشور تولید می‌شود.
+        کالای واسطه‌ای حساب نمی‌شود، چون ارزشش در کالای نهایی آمده (جلوگیری از حساب دوباره).
+        روش هزینه‌ای: GDP = C + I + G + (X − M)
+        C مصرف خانوارها، I سرمایه‌گذاری، G مخارج دولت، X − M خالص صادرات
+        روش درآمدی: جمع دستمزد + اجاره + بهره + سود
+        GDP اسمی با قیمت‌های همان سال، GDP واقعی با قیمت‌های سال پایه
+        شاخص ضمنی = (GDP اسمی ÷ GDP واقعی) × ۱۰۰
+        جریان دایره‌ای: خانوار ← عوامل تولید → بنگاه ← کالا و خدمات → خانوار
+        """),
+        (0, "تورم و شاخص قیمت", """
+        تورم
+        تعریف: افزایش مداوم و همه‌جانبه‌ی سطح عمومی قیمت‌ها
+        نرخ تورم = (CPI امسال − CPI پارسال) ÷ CPI پارسال × ۱۰۰
+        CPI: قیمت یک سبد ثابت از کالاهای مصرفی خانوار
+        انواع: تورم ناشی از فشار تقاضا، تورم ناشی از فشار هزینه
+        رابطه‌ی فیشر: نرخ بهره‌ی واقعی ≈ نرخ بهره‌ی اسمی − نرخ تورم
+        اثرات: کاهش قدرت خرید، ضرر پس‌اندازکنندگان و طلبکاران، سود بدهکاران
+        بانک مرکزی برای مهار تورم نرخ بهره را بالا می‌برد
+        """),
+        (1, "Supply and Demand", """
+        Supply and Demand
+        Law of demand: when price rises, quantity demanded falls (ceteris paribus).
+        Law of supply: when price rises, quantity supplied rises.
+        Equilibrium: Qd = Qs. Example: Qd = 100 − 2P, Qs = 20 + 2P
+        Shifts vs movements: a change in price moves along the curve; income, tastes, prices of related goods shift it.
+        Price ceiling below equilibrium → shortage. Price floor above equilibrium → surplus.
+        Price elasticity of demand = %ΔQd / %ΔP
+        """),
+    ]
+
+    @Test func build() async throws {
+        let env = ProcessInfo.processInfo.environment
+        let paths = AppPaths(root: URL(fileURLWithPath: env["NEUROVA_DEMO_ROOT"]!))
+        let (db, _) = try AppDatabase.open(paths: paths)
+        let lib = LibraryRepository(db)
+        let c = try lib.save(Campus(name: "دانشگاه نمونه"))
+        let t = try lib.save(Term(campusId: c.id, name: "پاییز ۱۴۰۵"))
+        let subjects = [try lib.save(Subject(termId: t.id, name: "اقتصاد کلان", primaryLanguage: .persian)),
+                        try lib.save(Subject(termId: t.id, name: "Microeconomics", primaryLanguage: .english))]
+        let engine = ClaudeEngine(executable: try #require(ClaudeLocator.locate()))
+        let model = env["NEUROVA_LIVE_MODEL"] ?? "claude-opus-5-5"
+        let pipeline = ImportPipeline(database: db, paths: paths, ai: engine, modelProvider: { model }, replyLanguage: { "Persian" })
+        let imports = ImportRepository(db)
+        var numbers: [String: Int] = [:]
+        for n in Self.notes {
+            let sid = subjects[n.subject].id
+            numbers[sid, default: 0] += 1
+            let item = try imports.enqueue(text: n.text, title: n.title)
+            try imports.setDestination(item.id, .newLesson(subjectId: sid, number: numbers[sid]!, title: n.title))
+        }
+        for _ in 0..<200 {
+            await pipeline.runUntilIdle()
+            let open = try await db.writer.read { try Int.fetchOne($0, sql: "SELECT COUNT(*) FROM agent_task WHERE status NOT IN ('completed','cancelled')") ?? 0 }
+            if open == 0 { break }
+            try await Task.sleep(for: .seconds(5))
+        }
+        let lessons = try await db.writer.read { try String.fetchAll($0, sql: "SELECT id FROM lesson ORDER BY created_at") }
+        for id in lessons {
+            let v = try #require(try LessonContentRepository(db).current(id))
+            print("DEMO lesson \(id.prefix(6)) note=\(v.note ?? "-") teaching=\(v.enrichment.blocks.count) visuals=\(v.enrichment.design?.visuals.count ?? 0)")
+            try LessonContentRepository(db).publish(id)
+        }
+        let learning = LearningRepository(db)
+        _ = try learning.requestQuiz(subjectId: subjects[0].id, lessonIds: Array(lessons.prefix(2)), title: "آزمون جلسه ۱ و ۲", questionCount: 8)
+        _ = try learning.requestCards(subjectId: subjects[0].id, lessonIds: Array(lessons.prefix(2)))
+        await pipeline.runUntilIdle()
+        print("DEMO cards=\(try learning.cards(subjectId: subjects[0].id).count)")
+    }
+}

@@ -70,6 +70,7 @@ Data flows one way: views → view models → services (actors) → store. Servi
 - Originals are written once (atomic write, then made read-only) and never modified.
 - Lesson content is versioned. Versions are immutable rows; "edit" creates a new version.
 - The three content layers (lecture / enrichment / personal) are stored separately. AI regeneration never touches personal notes.
+- CORTANA's teaching layer goes far beyond the notes (D65) but is always labelled as hers, stays within the subject and course level, and never changes the lecture. When the student edits a block, everything CORTANA built from it is refreshed (D66).
 - The student is never asked to verify a reading (user decision D55). CORTANA settles doubts herself: math is read twice independently, and every doubt (disagreement, uncertain word, low confidence) goes to a CORTANA "settle" pass that looks at the image again and decides. Doubts are kept as settled flags with her decision, for traceability. Finished notes are filed into their lesson automatically.
 - Long work runs as persistent `agent_task`s with idempotent steps and checkpoints. Recovery resumes from the last completed step and never repeats one.
 - Never report a task completed unless its final step committed.

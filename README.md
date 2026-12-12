@@ -1,78 +1,84 @@
 <p align="center"><img src="docs/brand/neurova-lockup.png" alt="NEUROVA" width="560"></p>
 
+<p align="center"><b>English</b> · <a href="README.fa.md">فارسی</a></p>
+
 # NEUROVA
 
-A personal, AI-powered university companion for macOS. NEUROVA turns handwritten Apple Pencil notes (Persian, English, math) into accurate, structured, readable lessons. Its built-in study assistant, **CORTANA**, runs on your own Claude Code installation.
+A free, open-source study companion for macOS. Give it photos or PDFs of your lecture notes (handwritten Persian, English and math) and **CORTANA**, its built-in study assistant, turns them into a complete, game-like lesson: your notes cleaned up and organized, plus her own deeper explanations, worked examples, diagrams and questions. Then she quizzes you on real understanding, not on memorized wording.
 
-> Status: **Phase 8 complete.** Search everything (Persian spelling variants and digits match either way), ask CORTANA to search by meaning, see related lessons, and plan your study around the time you really have. Calendar and Reminders only get the items you approve. Next: final reliability, security and release work. See [state.md](state.md).
+CORTANA runs on your own [Claude Code](https://docs.claude.com/claude-code) login. Everything else stays on your Mac.
 
-## Install (DMG)
-1. Download `NEUROVA-<version>.dmg`, open it, and drag **NEUROVA** into **Applications**.
-2. On first launch macOS says Apple could not verify it, because NEUROVA is a personal app without a paid Apple Developer ID. Go to **System Settings → Privacy & Security → Open Anyway**. You only do this once.
-3. For CORTANA's AI features, install [Claude Code](https://docs.claude.com/claude-code) and log in with your Claude account (`claude`, then log in).
+<p align="center"><img src="docs/screenshots/lesson-roadmap-en.png" alt="A lesson: roadmap, levels and XP" width="900"></p>
+
+## What it does
+- **Reads your handwriting.** Photos of a notebook, Apple Pencil / Freeform boards, PDFs or pasted text. CORTANA reads them with Claude vision: Persian and English mixed, formulas, arrows and tables. Every formula is read twice, and she settles any doubt herself. You are never asked "is this word «ویژ» or «ویژه»?".
+- **Several pages, one session.** Pick or drop all the photos of a lecture at once and they go into one lesson, in page order.
+- **Takes your notes to another level.** For every lesson CORTANA writes a learning path (roadmap), an overview of each part, deep dives that explain why, worked examples with steps, analogies, connections between topics, common pitfalls and a summary. All of it is clearly marked as hers, and it never changes a word of your own notes.
+- **Turns notes into visuals.** Flowcharts, cycles, comparisons, timelines, concept trees, formula breakdowns and charts, plus "key idea", "exam tip" and "common mistake" cards, with original 3D clay illustrations.
+- **Game-like learning.** Each section is a level. There are questions inside the lesson with instant feedback, XP, a progress bar and a trophy when you finish.
+- **Your edits drive everything.** Fix a line of your notes and CORTANA rebuilds the diagrams, questions and explanations that came from that line. Edit any visual by hand, or tell CORTANA what's wrong with it and she redoes it. Every change is a new version you can undo.
+- **Quizzes that test understanding.** Questions apply ideas to new numbers and situations, ask why, predict what happens if something changes, compare, connect lessons and catch misconceptions. They stay within your course and its level. The results show where your gaps are: remembering, understanding, applying or analyzing.
+- **Exam preparation.** A revision guide built from your notes, a "study first" list ranked by your real results, and practice exams aimed at your weak topics.
+- **Flashcards with spaced repetition** (FSRS-6), progress and streaks, a **study planner** that fits the time you have, and Calendar/Reminders export of only what you approve.
+- **Chat with CORTANA** about a lesson, a subject or everything. She answers from your notes, cites the exact spot, and clearly marks anything from outside your notes.
+- **Search everything** (⌘K), with Persian spelling variants, half-spaces and digits matched either way.
+- **Persian and English**, with full right-to-left layout, the Vazirmatn font and Solar Hijri dates.
+
+## Screenshots
+| | |
+|---|---|
+| <img src="docs/screenshots/home-en.png" alt="Home"> | <img src="docs/screenshots/lesson-chart-en.png" alt="Key idea card and chart"> |
+| <img src="docs/screenshots/lesson-compare-en.png" alt="Comparison visual and price controls"> | <img src="docs/screenshots/lesson-visuals-fa.png" alt="Formula breakdown in a Persian lesson"> |
+| <img src="docs/screenshots/lesson-cycle-fa.png" alt="Circular flow cycle"> | <img src="docs/screenshots/lesson-worked-example-fa.png" alt="Worked example with steps"> |
+
+<sub>The screenshots use a demo library made from sample course notes.</sub>
+
+## Install
+1. Download `NEUROVA-<version>.dmg` from Releases, open it, and drag **NEUROVA** into **Applications**.
+2. On first launch, macOS says it can't verify the app, because NEUROVA is free and isn't signed with a paid Apple Developer ID. Go to **System Settings → Privacy & Security → Open Anyway**. You only do this once.
+3. For CORTANA, install [Claude Code](https://docs.claude.com/claude-code) and log in with your Claude account (run `claude` in Terminal once).
 
 Requires macOS 15 or later, on Apple Silicon or Intel.
 
-## Features
-Already working:
-- **Search everything** (⌘K): lessons, lecture lines, your notes, flashcards, quizzes, chats, memory, dates and imports. «ي/ی», «ك/ک», half-spaces and Persian/English digits all match. "Ask CORTANA" turns a question into the right keywords in Persian and English; plain search always works offline. Each lesson shows related lessons and the words they share
-- **Study planner**: tell NEUROVA how many minutes you have on each weekday. It plans card reviews, exam preparation (with a practice exam the day before), assignments by their due dates and unread lessons, never fills a day beyond your time, and warns when something won't fit. Move, shorten, finish or remove anything. Exams, assignments and sessions go to Calendar or Reminders only when you confirm each one
-- **Exam preparation**: pick the exam and its lessons. CORTANA organizes your notes into a revision guide that quotes your lines word for word (each linked to the lesson), adds short labeled summaries, and keeps your own notes. A "study first" list ranks topics by your actual card and quiz results, with the reason for each. Practice exams lean on your weak topics and are always marked as practice, not the real exam. Export the guide as PDF
-- **Flashcards and quizzes** from one lesson, several, or a whole subject. CORTANA writes them from your lecture notes only, and anything not backed by a line of your notes is rejected. Tap "See in notes" on any card or question
-- **Spaced repetition (FSRS-6)**, checked against the official reference implementation, with Again/Hard/Good/Easy and the next interval shown on each button. Just looking at a card never changes its schedule
-- **Practice quizzes**: multiple choice, true/false and short answers with instant feedback and a short explanation. CORTANA grades short answers (a wrong sign counts as wrong); if she is unavailable, you grade yourself against the expected answer
-- **Progress**: study streak, 30-day activity, lessons read, recall rate, quiz accuracy and topics to strengthen, per subject and per learning space, all computed from your real reviews and answers
-- **Chat with CORTANA** about one lesson (side panel in the reader), a whole subject, or everything. Answers are short, in the language you write in, and cite the exact spot in your notes; tap a citation to jump there. Anything from outside your notes is clearly marked. Each lesson and subject keeps its own conversation, saved on your Mac
-- **Shifts**: Start Shift and CORTANA loads her memory, resumes unfinished work and shows what needs you. End Shift and she finishes or safely pauses the current step and writes a short report. Unfinished work is never reported as done. Pause or resume any task yourself
-- **Memory**: preferences, goals and facts CORTANA keeps in mind across shifts. She only remembers something from chat if you say yes
-- **Lesson reader**: textbook layout with LaTeX math and Persian typography, table of contents, search, highlights, bookmarks, reading options, and "show original handwriting" for any line
-- **Three separate layers**: your lecture content, CORTANA's additions (blue, capped and removable), and your personal notes (yellow, never touched by AI)
-- **CORTANA organizes each lesson** into sections, rejoins formulas split across tiles, and removes duplicates. A validator guarantees nothing from your notes is lost or reworded
-- **Version history** with diff and restore (nothing is ever deleted), Publish, and paginated PDF export
-- **Import Inbox**: drop Freeform PDFs, notebook photos (JPEG/PNG/HEIC) or pasted text, or use "Open With → NEUROVA". Originals are stored read-only, and exact and near-duplicate files are detected
-- **CORTANA reads your notes with Claude vision** (no OCR). Huge Freeform boards are cut into readable tiles. Every formula and number is read twice independently, and anything uncertain is flagged
-- **Review before anything is added**: your handwriting beside the transcription, one-click fixes for flagged readings, and an Approve button that stays disabled until every flag is checked
-- Suggests the right subject and lesson number, and waits safely when Claude is offline, logged out or rate-limited
-- Learning spaces → terms → subjects → lessons: create, edit, reorder, Trash with restore, and permanent delete only after confirmation
-- A lesson library per subject: numbered lesson path, next-number suggestion, duplicate warnings, exam dates with countdowns
-- English and Persian UI, with full right-to-left layout and the Vazirmatn font, plus Solar Hijri dates in Persian
-- Playful "clay 3D" design system, an original mascot (2D and real-time 3D), and the app icon
-- Local SQLite database with migrations, a daily backup, a backup before every upgrade, and an integrity check on launch
-- Claude Code engine: detects whether it's installed and logged in, checks model availability, streams responses, enforces timeouts, supports cancellation, and runs with every tool disabled
+## How to use it
+1. Create a learning space (your university), a term and your subjects.
+2. Press **Start Shift**: CORTANA only works while she is on shift.
+3. Open a lesson and press **Add notes**, or drop files into the **Inbox**. Several files at once become one session.
+4. A few minutes later the lesson is ready: read it, play through the levels, edit anything, and ask CORTANA in the side chat.
+5. Make flashcards or a quiz from a lesson, a subject or an exam.
 
-Planned:
-- Final polish: reliability drills, security review, performance and accessibility
+## Your data is safe
+- Everything is stored on your Mac in `~/Library/Application Support/NEUROVA/`, readable only by your user account.
+- Your original files are kept read-only and never changed.
+- Lessons are versioned: every edit, and every update CORTANA makes, is a new version. Restoring adds a version and never deletes one.
+- There is a daily backup, a backup before every app update that changes the database, and an integrity check on launch. Deleting always goes through a Trash first.
+- Your notes go to Claude only through Claude Code, only for work CORTANA does for you, with every Claude Code tool turned off (no shell, no file access, no web).
 
 ## Technology
-Swift 6 · SwiftUI · GRDB (SQLite) · RealityKit · PDFKit · Vision · Claude Code CLI. No other AI providers. Everything stays local.
+Swift 6 · SwiftUI · GRDB (SQLite) · RealityKit · PDFKit · WebKit + KaTeX · Claude Code CLI. No other AI providers. Architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Development rules: [CLAUDE.md](CLAUDE.md). Progress and decisions: [state.md](state.md).
 
-Architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Development rules: [CLAUDE.md](CLAUDE.md).
-
-## Development setup
+## Build from source
 Requirements: Xcode 26+ (free), [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`), and Claude Code. No Apple Developer account is needed.
 ```sh
-git clone git@github.com:Amirzvni/NEUROVA.git && cd NEUROVA
+git clone https://github.com/Amirzvni/NEUROVA.git && cd NEUROVA
 xcodegen generate        # creates NEUROVA.xcodeproj from project.yml
 open NEUROVA.xcodeproj   # run the NEUROVA scheme
+./scripts/make-dmg.sh    # tests + universal Release build → dist/NEUROVA-<version>.dmg
 ```
 
-## Build a shareable DMG
+Tests:
 ```sh
-./scripts/make-dmg.sh    # runs tests, builds a universal Release, writes dist/NEUROVA-<version>.dmg
+cd Packages/NeurovaKit && swift test                       # unit + process tests (uses a fake claude CLI)
+NEUROVA_LIVE_CLAUDE=1 swift test --filter LiveClaudeTests  # opt-in: against your real Claude Code
 ```
 
-## Test
-```sh
-cd Packages/NeurovaKit && swift test                         # unit + process tests (uses a fake claude CLI)
-NEUROVA_LIVE_CLAUDE=1 swift test --filter LiveClaudeTests    # opt-in: against your real Claude Code
-```
-
-## Data & privacy
-All data lives in `~/Library/Application Support/NEUROVA/`, readable only by your user account. Your notes are sent to Claude only through Claude Code, and only for tasks you start. Claude Code runs with all tools disabled: no shell, no file access, no web, no plugins.
+## Contributing
+Issues and pull requests are welcome. Please read [CLAUDE.md](CLAUDE.md) first: it has the rules for data safety, security, Persian text and right-to-left layout.
 
 ## Credits
-- Persian font: [Vazirmatn](https://github.com/rastikerdar/vazirmatn) by Saber Rastikerdar, licensed under the SIL Open Font License (`App/Resources/Fonts/Vazirmatn-OFL.txt`).
-- Database: [GRDB.swift](https://github.com/groue/GRDB.swift) (MIT).
+- Persian font: [Vazirmatn](https://github.com/rastikerdar/vazirmatn) by Saber Rastikerdar (SIL Open Font License, `App/Resources/Fonts/Vazirmatn-OFL.txt`).
+- Math: [KaTeX](https://katex.org) (MIT). Database: [GRDB.swift](https://github.com/groue/GRDB.swift) (MIT).
+- All illustrations, the mascot and the icon are original and drawn in code.
 
 ---
 Created by Amir Rezvani ❤️

@@ -113,6 +113,12 @@ public struct DesignLayer: Codable, Hashable, Sendable {
     public var sections: [String: SectionStyle]
     public var visuals: [Visual]
     public var checkpoints: [Checkpoint]
+    /// The lesson's learning path (teaching pass).
+    public var roadmap: [RoadmapStep]?
+    /// Block id → fingerprint of the content CORTANA based her work on (to refresh it after the student edits).
+    public var basis: [String: String]?
+    /// 2 = has the teaching pass (D65). Older designs get it in the background.
+    public var generation: Int?
     public init(sections: [String: SectionStyle] = [:], visuals: [Visual] = [], checkpoints: [Checkpoint] = []) {
         self.sections = sections; self.visuals = visuals; self.checkpoints = checkpoints
     }
@@ -190,4 +196,48 @@ public enum DesignValidator {
         c.explanation = String(c.explanation.trimmingCharacters(in: .whitespacesAndNewlines).prefix(300))
         return c
     }
+}
+
+// MARK: - Roadmap and freshness (D65, D66)
+
+/// One stop on the lesson's learning path.
+public struct RoadmapStep: Codable, Hashable, Sendable {
+    public var title: String
+    public var detail: String?
+    /// The section this stop leads to (nil for a final "what's next" stop).
+    public var sectionId: String?
+    public init(title: String, detail: String? = nil, sectionId: String? = nil) {
+        self.title = title; self.detail = detail; self.sectionId = sectionId
+    }
+}
+
+extension DesignLayer {
+    /// Fingerprint of a block's content, to know when CORTANA's work about it is out of date.
+    public static func fingerprint(_ b: LectureBlock) -> String {
+        var hasher = StableHasher()
+        hasher.add(b.text); hasher.add(b.latex ?? "")
+        return hasher.hex
+    }
+
+    /// Blocks that changed (or appeared) since CORTANA last worked on them. Designs without a basis report none.
+    public func staleBlockIds(in lecture: LectureLayer) -> [String] {
+        guard let basis, !basis.isEmpty else { return [] }
+        return lecture.blocks.filter { basis[$0.id] != Self.fingerprint($0) }.map(\.id)
+    }
+
+    public mutating func markFresh(_ lecture: LectureLayer, blocks: Set<String>? = nil) {
+        var b = basis ?? [:]
+        for block in lecture.blocks where blocks?.contains(block.id) ?? true { b[block.id] = Self.fingerprint(block) }
+        basis = b
+    }
+}
+
+/// FNV-1a 64-bit: stable across launches (Swift's Hasher is seeded per process).
+struct StableHasher {
+    private var h: UInt64 = 0xcbf29ce484222325
+    mutating func add(_ s: String) {
+        for byte in s.utf8 { h ^= UInt64(byte); h = h &* 0x100000001b3 }
+        h ^= 0xff; h = h &* 0x100000001b3            // separator, so ("ab","") ≠ ("a","b")
+    }
+    var hex: String { String(h, radix: 16) }
 }

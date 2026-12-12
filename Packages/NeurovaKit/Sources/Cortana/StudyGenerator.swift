@@ -18,8 +18,8 @@ public struct StudyNotes: Sendable {
     public var text: String
     public var lines: [String: Line]
 
-    /// Lecture blocks only: cards and questions test what the lecturer taught, not CORTANA's additions.
-    public static func build(database: AppDatabase, lessonIds: [String], budget: Int = 40_000) throws -> StudyNotes {
+    /// Lecture blocks (keys n…) and, for quizzes, CORTANA's teaching about them (keys t…, D67). Cards stay on the lecture.
+    public static func build(database: AppDatabase, lessonIds: [String], budget: Int = 40_000, teaching: Bool = false) throws -> StudyNotes {
         let content = LessonContentRepository(database)
         var perLesson: [(header: String, lines: [(section: String?, line: Line)])] = []
         var counter = 0
@@ -34,21 +34,34 @@ public struct StudyNotes: Sendable {
                     counter += 1
                     lines.append((section.title, Line(key: "n\(counter)", source: StudySource(lessonId: id, blockId: b.id),
                                                       text: clean(body), context: String(sectionText.prefix(2000)))))
+                    // CORTANA's teaching about this block, right after it (its source is the block it explains).
+                    if teaching {
+                        for e in v.enrichment.blocks where e.anchorBlockId == b.id {
+                            counter += 1
+                            let t = e.latex.map { e.text + " $\($0)$" } ?? e.text
+                            lines.append((section.title, Line(key: "t\(counter)", source: StudySource(lessonId: id, blockId: b.id),
+                                                              text: clean("(CORTANA, \(e.kind.rawValue)) " + t), context: "")))
+                        }
+                    }
                 }
             }
             perLesson.append(("=== \(clean(r.subjectName)) — lesson \(r.lesson.number): \(clean(r.lesson.title)) ===", lines))
         }
         // Fit the budget with an even spread across lessons (round robin from the start of each lesson).
+        // The lecture comes first; CORTANA's teaching only fills the room that is left.
         var chosen = Set<String>(), used = 0
-        var cursor = 0, progressed = true
-        while progressed {
-            progressed = false
-            for l in perLesson where cursor < l.lines.count {
-                progressed = true
-                let line = l.lines[cursor].line
-                if used + line.text.count + 8 <= budget { chosen.insert(line.key); used += line.text.count + 8 }
+        for prefix in ["n", "t"] {
+            let lists = perLesson.map { $0.lines.filter { $0.line.key.hasPrefix(prefix) } }
+            var cursor = 0, progressed = true
+            while progressed {
+                progressed = false
+                for lines in lists where cursor < lines.count {
+                    progressed = true
+                    let line = lines[cursor].line
+                    if used + line.text.count + 8 <= budget { chosen.insert(line.key); used += line.text.count + 8 }
+                }
+                cursor += 1
             }
-            cursor += 1
         }
         var text = ""
         var map: [String: Line] = [:]
@@ -118,6 +131,7 @@ public enum StudyOutput {
             let options = ((item["options"] as? [String]) ?? []).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
             let topic = (item["topic"] as? String).flatMap { $0.isEmpty ? nil : $0 }
             var q = NewQuestion(kind: kind, prompt: prompt, explanation: explanation, source: line.source, topic: topic)
+            q.skill = (item["skill"] as? String).flatMap(QuestionSkill.init(rawValue:))
             switch kind {
             case .multipleChoice:
                 let distinct = Set(options.map(PersianText.searchKey))
@@ -131,9 +145,8 @@ public enum StudyOutput {
                 guard let t = (item["answerText"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !t.isEmpty else {
                     report.rejectedInvalid += 1; continue
                 }
-                if ContentRules.novelty(of: t, sources: line.text + " " + line.context) > maxAnswerNovelty {
-                    report.rejectedUngrounded += 1; continue
-                }
+                // No wording check here (D67): a question that tests understanding has an answer in new words or with new
+                // numbers. Scope is enforced by "source" (it must be a line of these lessons) and by CORTANA's grading.
                 q.answerText = t
             }
             guard seen.insert(PersianText.searchKey(prompt)).inserted else { report.rejectedDuplicate += 1; continue }
@@ -213,14 +226,14 @@ extension ImportPipeline {
             }
             if shouldStop() || Task.isCancelled { try tasks.update(task.id, status: .pending, now: clock()); return }
             let practice = payload.practice == true
-            let notes = try StudyNotes.build(database: database, lessonIds: payload.lessonIds, budget: practice ? 60_000 : 40_000)
+            let notes = try StudyNotes.build(database: database, lessonIds: payload.lessonIds, budget: practice ? 70_000 : 50_000, teaching: true)
             guard !notes.lines.isEmpty else { throw StudyError.noNotes }
             let count = payload.count ?? 8
             let content: [ContentPart] = [.text("""
                 <document>
                 \(notes.text)
                 </document>
-                Write \(count) quiz questions from these notes. Each "source" is the key of the line the question is based on.
+                Write \(count) questions that test how well the student understands these lessons. Each "source" is the key of the line whose concept it tests.
                 \(practice ? StudyPrompts.practiceExamRules(focus: payload.focus ?? []) : "")
                 """)]
             guard let out = try await callAI(task, step: "quiz", importId: nil, system: StudyPrompts.quizSystem, content: content,

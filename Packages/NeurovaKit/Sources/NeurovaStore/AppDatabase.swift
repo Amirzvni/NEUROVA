@@ -542,6 +542,11 @@ public final class AppDatabase: Sendable {
                 t.column("external_ref", .text)
             }
         }
+        m.registerMigration("v9_question_skill") { db in
+            // What each question tests (recall / understand / apply / analyze), to show the student where the gaps are.
+            // Additive: older questions keep NULL.
+            try db.alter(table: "quiz_question") { t in t.add(column: "skill", .text) }
+        }
         return m
     }
 }

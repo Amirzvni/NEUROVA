@@ -86,7 +86,7 @@ import Testing
         let exams = try ExamPrepRepository(env.db).practiceExams(prepId: prepId)
         #expect(exams.map(\.id) == [quizId] && exams.first?.kind == .practiceExam && exams.first?.status == .ready)
         #expect(try env.learning.quizzes(subjectId: env.subject.id).isEmpty)              // not mixed into the plain quiz list
-        let prompt = try #require(env.ai.state.withLock { $0.prompts.first { $0.contains("Write 25 quiz questions") } })
+        let prompt = try #require(env.ai.state.withLock { $0.prompts.first { $0.contains("Write 25 questions that test how well") } })
         #expect(prompt.contains("It is NOT the real exam"))
         #expect(prompt.contains("تورم | GDP"))
     }

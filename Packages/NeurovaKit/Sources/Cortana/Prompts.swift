@@ -180,9 +180,7 @@ extension Prompts {
     complete formula, listing all their ids in "from". Never invent missing parts.
     4. Sections: use the student's own headings as titles when present; otherwise a short neutral title (max 6 words) \
     in the notes' language. Keep the lecture's order.
-    5. Enrichment is a SEPARATE layer: add it only where a unit is genuinely hard to understand without it (an \
-    undefined abbreviation, a one-line definition, a tiny example). Max 2 short sentences each, few in total, in the \
-    notes' language, conversational and simple. Anchor each to the unit id it explains. Never repeat what the notes say.
+    5. Leave "enrichment" empty: a separate teaching pass adds CORTANA's explanations, examples and roadmap afterwards.
     6. Persian text keeps Persian letters (ی ک) and ZWNJ (‌).
 
     DESIGN (make the lesson look like a polished, game-like study note, not plain text):
@@ -226,7 +224,13 @@ extension Prompts {
         "properties":{"anchor":{"type":"string","maxLength":12},
           "kind":{"type":"string","enum":["explanation","example","clarification"]},
           "text":{"type":"string","maxLength":600},"latex":{"type":"string","maxLength":600}}}},
-      "visuals":{"type":"array","maxItems":20,"items":{"type":"object","additionalProperties":false,"required":["anchor","kind"],
+      \(visualsProperty),
+      \(checkpointsProperty)}}
+    """
+
+    /// Schema of CORTANA's visuals (shared by compose and refresh).
+    static let visualsProperty = """
+    "visuals":{"type":"array","maxItems":20,"items":{"type":"object","additionalProperties":false,"required":["anchor","kind"],
         "properties":{"anchor":{"type":"string","maxLength":12},
           "kind":{"type":"string","enum":[\(enumList(VisualKind.allCases.map(\.rawValue)))]},
           "title":{"type":"string","maxLength":80},"text":{"type":"string","maxLength":400},"latex":{"type":"string","maxLength":600},
@@ -240,11 +244,15 @@ extension Prompts {
               "yLabel":{"type":"string","maxLength":40},
               "series":{"type":"array","maxItems":4,"items":{"type":"object","additionalProperties":false,"required":["name","points"],
                 "properties":{"name":{"type":"string","maxLength":40},
-                  "points":{"type":"array","maxItems":24,"items":{"type":"array","minItems":2,"maxItems":2,"items":{"type":"number"}}}}}}}}}}},
-      "checkpoints":{"type":"array","maxItems":10,"items":{"type":"object","additionalProperties":false,
+                  "points":{"type":"array","maxItems":24,"items":{"type":"array","minItems":2,"maxItems":2,"items":{"type":"number"}}}}}}}}}}}
+    """
+
+    /// Schema of CORTANA's in-lesson questions (shared by compose and refresh).
+    static let checkpointsProperty = """
+    "checkpoints":{"type":"array","maxItems":10,"items":{"type":"object","additionalProperties":false,
         "required":["anchor","question","options","answer","explanation"],
         "properties":{"anchor":{"type":"string","maxLength":12},"question":{"type":"string","maxLength":300},
           "options":{"type":"array","minItems":2,"maxItems":4,"items":{"type":"string","maxLength":160}},
-          "answer":{"type":"integer","minimum":0,"maximum":3},"explanation":{"type":"string","maxLength":300}}}}}}
+          "answer":{"type":"integer","minimum":0,"maximum":3},"explanation":{"type":"string","maxLength":300}}}}
     """
 }

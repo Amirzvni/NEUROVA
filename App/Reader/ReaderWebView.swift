@@ -51,6 +51,7 @@ struct ReaderWebView: NSViewRepresentable {
         case editNote(id: String), enrichment(id: String)
         case readToEnd
         case levelDone(sectionId: String), checkpoint(id: String, correct: Bool), finished
+        case visual(id: String, fix: Bool)
     }
 
     func makeCoordinator() -> Coordinator { Coordinator(onAction: onAction, controller: controller) }
@@ -126,6 +127,7 @@ struct ReaderWebView: NSViewRepresentable {
             case "checkpoint":
                 if let id = body["id"] as? String, let correct = body["correct"] as? Bool { onAction(.checkpoint(id: String(id.prefix(64)), correct: correct)) }
             case "finish": onAction(.finished)
+            case "visual": if let id = body["id"] as? String { onAction(.visual(id: String(id.prefix(64)), fix: (body["op"] as? String) == "fix")) }
             case "editNote": if let id = body["note"] as? String { onAction(.editNote(id: String(id.prefix(64)))) }
             case "enrichment": if let id = body["id"] as? String { onAction(.enrichment(id: String(id.prefix(64)))) }
             default: break   // "ready" and anything unknown

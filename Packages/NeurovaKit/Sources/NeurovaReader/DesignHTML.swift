@@ -5,11 +5,14 @@ import NeurovaDomain
 public struct GameLabels: Sendable {
     public var level: String, xp: String, checkpoint: String, correct: String, wrong: String
     public var finishTitle: String, finishBody: String, keyIdea: String, examTip: String, mistake: String
+    /// Names of CORTANA's teaching kinds (EnrichmentKind raw value → label), the roadmap title, visual tool tips.
+    public var kinds: [String: String], roadmap: String, editVisual: String, fixVisual: String
     public init(level: String = "Level", xp: String = "XP", checkpoint: String = "Checkpoint", correct: String = "Correct!",
                 wrong: String = "Not quite", finishTitle: String = "Lesson complete!", finishBody: String = "You reached the end.",
                 keyIdea: String = "Key idea", examTip: String = "Exam tip", mistake: String = "Common mistake") {
         self.level = level; self.xp = xp; self.checkpoint = checkpoint; self.correct = correct; self.wrong = wrong
         self.finishTitle = finishTitle; self.finishBody = finishBody; self.keyIdea = keyIdea; self.examTip = examTip; self.mistake = mistake
+        self.kinds = [:]; self.roadmap = "Your path"; self.editVisual = "Edit"; self.fixVisual = "Ask CORTANA to fix"
     }
 }
 
@@ -50,14 +53,16 @@ enum DesignHTML {
     }
 
     /// `formulaShown`: the anchor block already displays this formula, so only its parts are drawn.
-    static func visual(_ v: Visual, labels: ReaderLabels, game: GameLabels, formulaShown: Bool = false) -> String {
+    static func visual(_ v: Visual, labels: ReaderLabels, game: GameLabels, formulaShown: Bool = false, tools: Bool = true) -> String {
+        // Edit by hand, or ask CORTANA to fix it (D66). Not in printed PDFs.
+        let vtools = tools ? "<span class=\"vtools\" dir=\"ltr\"><button data-vact=\"edit\" title=\"\(E.attr(game.editVisual))\" aria-label=\"\(E.attr(game.editVisual))\">✐</button><button data-vact=\"fix\" title=\"\(E.attr(game.fixVisual))\" aria-label=\"\(E.attr(game.fixVisual))\">✦</button></span>" : ""
         let title = v.title.map { "<figcaption dir=\"auto\">\(E.inline($0))</figcaption>" } ?? ""
         let body: String
         switch v.kind {
         case .keyIdea, .examTip, .mistake:
             let (art, name): (ArtKey, String) = v.kind == .keyIdea ? (.bulb, game.keyIdea) : v.kind == .examTip ? (.target, game.examTip) : (.lightning, game.mistake)
             return """
-            <aside class="callout c-\(v.kind.rawValue)" id="v-\(E.attr(v.id))" dir="auto"><div class="art">\(ClayArt.svg(art, size: 54))</div>\
+            <aside class="callout c-\(v.kind.rawValue)" id="v-\(E.attr(v.id))" data-visual="\(E.attr(v.id))" dir="auto">\(vtools)<div class="art">\(ClayArt.svg(art, size: 54))</div>\
             <div><b class="ctitle">\(E.escape(v.title ?? name))</b><p dir="auto">\(E.inline(v.text ?? ""))</p></div></aside>\n
             """
         case .flow:
@@ -101,9 +106,20 @@ enum DesignHTML {
             body = v.chart.map(chartSVG) ?? ""
         }
         return """
-        <figure class="viz viz-\(v.kind.rawValue)" id="v-\(E.attr(v.id))">\(title)\(body)\
+        <figure class="viz viz-\(v.kind.rawValue)" id="v-\(E.attr(v.id))" data-visual="\(E.attr(v.id))">\(vtools)\(title)\(body)\
         <span class="badge corner-badge"><bdi dir="ltr">✦ \(E.escape(labels.cortana))</bdi></span></figure>\n
         """
+    }
+
+    /// The lesson's learning path: one stop per section (click to jump), then "what comes next".
+    static func roadmap(_ steps: [RoadmapStep], labels: GameLabels) -> String {
+        guard !steps.isEmpty else { return "" }
+        return "<nav class=\"roadmap\" dir=\"auto\"><b class=\"rm-title\">\(E.escape(labels.roadmap))</b><ol>"
+            + steps.enumerated().map { i, s in
+                let target = s.sectionId.map { " data-goto=\"\(E.attr($0))\"" } ?? ""
+                return "<li\(target) dir=\"auto\"><span class=\"rm-dot\">\(i + 1)</span><span><b>\(E.inline(s.title))</b>"
+                    + (s.detail.map { "<span class=\"det\">\(E.inline($0))</span>" } ?? "") + "</span></li>"
+            }.joined() + "</ol></nav>\n"
     }
 
     static func itemHTML(_ item: VisualItem) -> String {

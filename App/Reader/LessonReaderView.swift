@@ -27,6 +27,7 @@ struct LessonReaderView: View {
 
     enum ReaderSheet: Identifiable {
         case source([SourceRef]), note(id: String?, anchor: String?, body: String), edit(LectureBlock), enrichment(EnrichmentBlock), versions
+        case visual(Visual), fixVisual(Visual)
         var id: String {
             switch self {
             case .source(let r): "source-\(r.first?.blockId ?? "")"
@@ -34,6 +35,8 @@ struct LessonReaderView: View {
             case .edit(let b): "edit-\(b.id)"
             case .enrichment(let e): "enr-\(e.id)"
             case .versions: "versions"
+            case .visual(let v): "visual-\(v.id)"
+            case .fixVisual(let v): "fix-\(v.id)"
             }
         }
     }
@@ -139,6 +142,8 @@ struct LessonReaderView: View {
                         model.studyRoute = .generate(subjectId: sid, lessonIds: [lessonId], kind: .quiz)
                     }
                 }
+                Divider()
+                Button(s("teach.redo")) { if let p = model.pipeline { Task { try? await p.requestTeach(lessonId: lessonId) } } }
             } label: { Image(systemName: "rectangle.stack.badge.plus") }
             .menuStyle(.borderlessButton).fixedSize()
             .help(s("generate.title")).accessibilityLabel(s("generate.title"))
@@ -150,6 +155,9 @@ struct LessonReaderView: View {
     }
 
     @ViewBuilder private func banners(_ r: LessonReading) -> some View {
+        if r.cortanaUpdating && !r.composing {
+            banner(icon: "sparkles", text: s("teach.updating"), color: Palette.primary) { ProgressView().controlSize(.small) }
+        }
         if r.composing {
             banner(icon: "sparkles", text: s("reader.composing"), color: Palette.primary) { ProgressView().controlSize(.small) }
         } else if let error = r.composeError {
@@ -260,9 +268,13 @@ struct LessonReaderView: View {
     }
 
     private var gameLabels: GameLabels {
-        GameLabels(level: s("game.level"), xp: s("game.xp"), checkpoint: s("game.checkpoint"), correct: s("game.correct"),
-                   wrong: s("game.wrong"), finishTitle: s("game.finishTitle"), finishBody: s("game.finishBody"),
-                   keyIdea: s("game.keyIdea"), examTip: s("game.examTip"), mistake: s("game.mistake"))
+        var g = GameLabels(level: s("game.level"), xp: s("game.xp"), checkpoint: s("game.checkpoint"), correct: s("game.correct"),
+                           wrong: s("game.wrong"), finishTitle: s("game.finishTitle"), finishBody: s("game.finishBody"),
+                           keyIdea: s("game.keyIdea"), examTip: s("game.examTip"), mistake: s("game.mistake"))
+        g.kinds = Dictionary(uniqueKeysWithValues: ["overview", "deepDive", "workedExample", "analogy", "connection", "pitfall", "summary", "example"]
+            .map { ($0, s("teach.\($0)")) })
+        g.roadmap = s("teach.roadmap"); g.editVisual = s("visual.edit"); g.fixVisual = s("visual.fix")
+        return g
     }
 
     private func recordGame(_ event: LearningRepository.LessonGameEvent) {
@@ -294,6 +306,8 @@ struct LessonReaderView: View {
             if game.value.answered[id] == nil { game.value.answered[id] = correct }
             recordGame(.checkpoint(id: id, correct: correct))
         case .finished: recordGame(.finished); game.value.finished = true
+        case .visual(let id, let fix):
+            if let visual = v.enrichment.design?.visuals.first(where: { $0.id == id }) { sheet = fix ? .fixVisual(visual) : .visual(visual) }
         }
     }
 
@@ -343,6 +357,8 @@ struct LessonReaderView: View {
         case .edit(let b): BlockEditSheet(lessonId: lessonId, block: b)
         case .enrichment(let e): EnrichmentSheet(lessonId: lessonId, block: e)
         case .versions: VersionsSheet(lessonId: lessonId)
+        case .visual(let v): VisualEditSheet(lessonId: lessonId, visual: v)
+        case .fixVisual(let v): VisualFixSheet(lessonId: lessonId, visual: v)
         }
     }
 }

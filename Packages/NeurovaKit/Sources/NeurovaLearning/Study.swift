@@ -54,11 +54,12 @@ public struct QuizQuestion: Sendable, Equatable, Identifiable {
     public var explanation: String
     public var source: StudySource
     public var topic: String?
+    public var skill: QuestionSkill? = nil
     public init(id: String, quizId: String, ordinal: Int, kind: QuestionKind, prompt: String, options: [String], answerIndex: Int?,
-                answerBool: Bool?, answerText: String?, explanation: String, source: StudySource, topic: String?) {
+                answerBool: Bool?, answerText: String?, explanation: String, source: StudySource, topic: String?, skill: QuestionSkill? = nil) {
         self.id = id; self.quizId = quizId; self.ordinal = ordinal; self.kind = kind; self.prompt = prompt; self.options = options
         self.answerIndex = answerIndex; self.answerBool = answerBool; self.answerText = answerText; self.explanation = explanation
-        self.source = source; self.topic = topic
+        self.source = source; self.topic = topic; self.skill = skill
     }
 
     /// The correct answer as text (for feedback).
@@ -146,4 +147,16 @@ public struct GenerationReport: Codable, Sendable, Equatable {
     public var rejectedInvalid: Int = 0
     public init() {}
     public var rejected: Int { rejectedSource + rejectedDuplicate + rejectedUngrounded + rejectedInvalid }
+}
+
+/// What a question tests (D67), used to show the student where their gaps are.
+public enum QuestionSkill: String, Codable, Sendable, CaseIterable {
+    /// Remembering a definition, formula or fact.
+    case recall
+    /// Explaining in other words, interpreting, giving the reason.
+    case understand
+    /// Using a concept, formula or method in a new situation or with new numbers.
+    case apply
+    /// Comparing, predicting effects, connecting ideas across lessons, spotting a misconception.
+    case analyze
 }

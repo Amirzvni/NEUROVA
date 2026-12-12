@@ -332,6 +332,34 @@ extension ProgressStats {
     }
 }
 
+@Suite struct MigrationV9Tests {
+    @Test func oldQuestionsSurviveAndGetNoSkill() throws {
+        let paths = AppPaths(root: FileManager.default.temporaryDirectory.appendingPathComponent("mig9-\(UUID().uuidString)"))
+        try paths.ensureDirectories()
+        do {
+            let pool = try DatabasePool(path: paths.database.path)
+            try AppDatabase.migrator.migrate(pool, upTo: "v8_search_planner")
+            try pool.write { db in
+                try Campus(id: "c", name: "C").insert(db); try Term(id: "t", campusId: "c", name: "T").insert(db)
+                try Subject(id: "s", termId: "t", name: "S").insert(db)
+                try db.execute(sql: "INSERT INTO quiz(id, subject_id, title, lesson_ids_json, status, created_at) VALUES ('q','s','Old','[]','ready',?)",
+                               arguments: [Date()])
+                try Lesson(id: "l", subjectId: "s", number: 1, title: "L").insert(db)
+                try db.execute(sql: """
+                    INSERT INTO quiz_question(id, quiz_id, ordinal, kind, prompt, options_json, explanation, lesson_id, block_id)
+                    VALUES ('x', 'q', 0, 'short', 'Old question?', '[]', 'e', 'l', 'b')
+                    """)
+            }
+            try pool.close()
+        }
+        let (db, report) = try AppDatabase.open(paths: paths)
+        #expect(report.appliedMigrations.contains("v9_question_skill"))
+        #expect(report.preMigrationBackup != nil)                                  // backed up before migrating
+        let qs = try LearningRepository(db).questions(quizId: "q")
+        #expect(qs.map(\.prompt) == ["Old question?"] && qs.first?.skill == nil)
+    }
+}
+
 @Suite struct MigrationV7Tests {
     @Test func existingQuizzesBecomePlainQuizzesAndPrepTablesExist() throws {
         let paths = AppPaths(root: FileManager.default.temporaryDirectory.appendingPathComponent("mig7-\(UUID().uuidString)"))

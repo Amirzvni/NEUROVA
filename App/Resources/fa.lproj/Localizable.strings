@@ -800,3 +800,56 @@
 "game.keyIdea" = "نکته‌ی کلیدی";
 "game.examTip" = "نکته‌ی امتحانی";
 "game.mistake" = "اشتباه رایج";
+
+/* CORTANA teaches (D65) and keeps her work in step with edits (D66) */
+"teach.overview" = "نگاه کلی";
+"teach.deepDive" = "عمیق‌تر";
+"teach.workedExample" = "مثال حل‌شده";
+"teach.analogy" = "تشبیه";
+"teach.connection" = "ارتباط";
+"teach.pitfall" = "حواست باشه";
+"teach.summary" = "جمع‌بندی";
+"teach.example" = "مثال";
+"teach.roadmap" = "مسیر تو در این درس";
+"teach.redo" = "آموزش CORTANA رو از نو بساز";
+"teach.updating" = "CORTANA داره توضیح‌ها و نمودارهای این درس رو به‌روز می‌کنه…";
+"visual.edit" = "ویرایش این نمودار";
+"visual.fix" = "از CORTANA بخواه درستش کنه";
+"visual.editTitle" = "ویرایش نمودار";
+"visual.title" = "عنوان";
+"visual.text" = "متن";
+"visual.formula" = "فرمول (LaTeX)";
+"visual.columns" = "ستون‌ها";
+"visual.columnsHint" = "ستون ۱ | ستون ۲";
+"visual.points" = "نقطه‌ها (x y; x y; …)";
+"visual.items" = "موارد";
+"visual.label" = "برچسب";
+"visual.detail" = "توضیح (اختیاری)";
+"visual.values" = "مقدارها: الف | ب";
+"visual.addItem" = "افزودن مورد";
+"visual.removeItem" = "حذف مورد";
+"visual.remove" = "حذف نمودار";
+"visual.invalid" = "این نمودار این‌طوری قابل رسم نیست. ببین موارد کافی داره (چرخه ۳ تا ۶ مورد، درخت حداقل ۳ مورد).";
+"visual.fixTitle" = "از CORTANA بخواه این نمودار رو درست کنه";
+"visual.fixBody" = "بگو چی اشتباهه (اختیاری). از روی متن فعلی جزوه‌ت از نو می‌سازدش.";
+"visual.fixSend" = "بفرست برای CORTANA";
+"visual.fixOffShift" = "CORTANA خارج از شیفته: شیفت بعدی انجامش می‌ده.";
+
+/* Quiz skills (D67) */
+"quiz.skills" = "نحوه‌ی فکر کردنت";
+"quiz.skill.recall" = "به‌خاطر سپردن";
+"quiz.skill.understand" = "فهمیدن";
+"quiz.skill.apply" = "به‌کار بردن";
+"quiz.skill.analyze" = "تحلیل کردن";
+"quiz.skillScore" = "%@/%@";
+"quiz.gap.recall" = "جای خالی: تعریف‌ها و فرمول‌های پایه. اول اصطلاح‌های کلیدی درس رو مرور کن.";
+"quiz.gap.understand" = "جای خالی: توضیح «چرا». بخش‌های «عمیق‌تر» CORTANA رو دوباره بخون و هر ایده رو با زبون خودت توضیح بده.";
+"quiz.gap.apply" = "جای خالی: به‌کار بردن روی مسئله‌های جدید. مثال‌های حل‌شده رو قدم‌به‌قدم برو، بعد با عددهای خودت امتحان کن.";
+"quiz.gap.analyze" = "جای خالی: ربط دادن ایده‌ها و پیش‌بینی اثرها. بخش «ارتباط» رو ببین و بپرس «اگه این عوض بشه چی می‌شه؟».";
+
+/* Several files at once = one session */
+"session.title" = "%@ فایل";
+"session.one" = "یک جلسه";
+"session.separate" = "جداجدا";
+"session.body" = "همه‌ی صفحه‌ها به ترتیب بالا وارد همین جلسه می‌شن و CORTANA با هم مرتبشون می‌کنه.";
+"session.separateBody" = "هر فایل جدا وارد می‌شه و CORTANA برای هرکدوم پیشنهاد می‌ده کجا بره.";

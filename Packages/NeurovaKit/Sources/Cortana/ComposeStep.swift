@@ -66,6 +66,9 @@ extension ImportPipeline {
                 if current == version.id {
                     try LessonContentRepository.addVersion(db, lessonId: payload.lessonId, lecture: lecture, enrichment: enrichment,
                                                            by: .cortana, model: out.model, report: report, now: now)
+                    // Then CORTANA teaches: roadmap, deeper explanations, worked examples (D65).
+                    try TaskRepository.insert(db, kind: "teach", title: "teach", payloadJSON: #"{"lessonId":"\#(payload.lessonId)"}"#,
+                                              idempotencyKey: "teach:after:\(version.id)", now: now)
                 }
                 try TaskRepository.completeStep(db, task.id, "compose", now: now)
                 try TaskRepository.update(db, task.id, status: .completed, progress: 1, now: now)

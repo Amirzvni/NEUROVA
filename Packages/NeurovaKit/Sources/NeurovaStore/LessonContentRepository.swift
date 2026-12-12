@@ -54,6 +54,8 @@ public struct LessonReading: Sendable, Equatable {
     /// A CORTANA composition is queued or running for this lesson.
     public var composing: Bool
     public var composeError: String?
+    /// CORTANA is writing the teaching layer or refreshing her work after an edit (D65, D66).
+    public var cortanaUpdating = false
 }
 
 /// The tile a lecture block came from, for "show me the original handwriting".
@@ -131,6 +133,25 @@ public struct LessonContentRepository: Sendable {
                 }
             }
             guard found else { throw LessonContentError.blockNotFound }
+            let versionId = try Self.addVersion(db, lessonId: lessonId, lecture: v.lecture, enrichment: v.enrichment, by: .user, now: now)
+            // CORTANA's visuals, questions and teaching built from this block are now out of date: rebuild them shortly
+            // (a short delay lets several quick edits share one refresh) (D66).
+            if let design = v.enrichment.design, !design.staleBlockIds(in: v.lecture).isEmpty {
+                let taskId = try TaskRepository.insert(db, kind: "refresh", title: "refresh",
+                                                       payloadJSON: #"{"lessonId":"\#(lessonId)"}"#,
+                                                       idempotencyKey: "refresh:\(versionId)", priority: 2, now: now)
+                try db.execute(sql: "UPDATE agent_task SET not_before = ? WHERE id = ?", arguments: [now.addingTimeInterval(8), taskId])
+            }
+        }
+    }
+
+    /// The student edits or removes one of CORTANA's visuals by hand → new version by the user.
+    public func updateVisual(lessonId: String, _ visual: Visual?, removing visualId: String, now: Date = .now) throws {
+        try db.writer.write { db in
+            guard var v = try Self.currentVersion(db, lessonId: lessonId), var design = v.enrichment.design,
+                  let i = design.visuals.firstIndex(where: { $0.id == visualId }) else { throw LessonContentError.blockNotFound }
+            if let visual { design.visuals[i] = visual } else { design.visuals.remove(at: i) }
+            v.enrichment.design = design
             try Self.addVersion(db, lessonId: lessonId, lecture: v.lecture, enrichment: v.enrichment, by: .user, now: now)
         }
     }
@@ -229,7 +250,10 @@ public struct LessonContentRepository: Sendable {
             versionCount: try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM lesson_version WHERE lesson_id = ?", arguments: [lessonId]) ?? 0,
             notes: notes, highlights: highlights, bookmarks: bookmarks,
             composing: composeStatus.map { $0 == .pending || $0 == .inProgress } ?? false,
-            composeError: composeStatus == .blocked ? compose?["last_error"] : nil)
+            composeError: composeStatus == .blocked ? compose?["last_error"] : nil,
+            cortanaUpdating: try Bool.fetchOne(db, sql: """
+                SELECT 1 FROM agent_task WHERE kind IN ('teach', 'refresh') AND status IN ('pending', 'in_progress') AND payload_json LIKE ?
+                """, arguments: ["%\"\(lessonId)\"%"]) == true)
     }
 
     /// Finds the handwriting tile and region a lecture block came from.
