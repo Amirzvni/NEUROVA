@@ -117,7 +117,7 @@ extension ImportPipeline {
                 let before = try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM agent_task") ?? 0
                 try TaskRepository.insert(db, kind: "compose", title: "design",
                                           payloadJSON: #"{"lessonId":"\#(lessonId)","fromVersion":"\#(versionId)"}"#,
-                                          idempotencyKey: "design:\(versionId)", now: self.clock())
+                                          idempotencyKey: "design:\(versionId)", priority: Self.backgroundPriority, now: self.clock())
                 if try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM agent_task") ?? 0 > before { queued += 1 }
             }
             return queued

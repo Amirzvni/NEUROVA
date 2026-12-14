@@ -178,8 +178,8 @@ let composeJSON = #"""
     }
 
     /// A lesson as older versions of NEUROVA left it: organized by CORTANA, but with no design at all.
-    static func legacyLesson(_ env: Env, _ p: ImportPipeline) async throws -> String {
-        let item = try env.imports.enqueue(fileAt: try env.makePNG())
+    static func legacyLesson(_ env: Env, _ p: ImportPipeline, seed: Int = 0) async throws -> String {
+        let item = try env.imports.enqueue(fileAt: try env.makePNG(name: "legacy\(seed).png", seed: seed))
         try env.imports.setDestination(item.id, env.newLesson())
         await p.runUntilIdle()
         let lessonId = try #require(try env.imports.item(item.id)?.lessonId)
@@ -302,6 +302,26 @@ let composeJSON = #"""
         #expect(after.checkpoints == before.checkpoints)
         let request = env.ai.state.withLock { $0.lastContent["refresh"] }?.compactMap { if case .text(let t) = $0 { t } else { nil } }.joined() ?? ""
         #expect(request.contains("<request>M را جا انداختی</request>"))
+    }
+
+    @Test func aNewImportRunsBeforeTheUpgradeBacklog() async throws {
+        let env = try Env()
+        env.ai.configure { $0.transcribeJSON = twoBlocks }
+        let p = env.pipeline()
+        _ = try await LessonDesignTests.legacyLesson(env, p)
+        _ = try await LessonDesignTests.legacyLesson(env, p, seed: 2)
+        // Simulate a backlog queued by 0.9.0 at normal priority.
+        try await env.db.writer.write { db in
+            try db.execute(sql: "DELETE FROM agent_task WHERE kind IN ('teach', 'compose') AND status = 'pending'")
+        }
+        #expect(try await p.teachLegacyLessons() == 2)
+        try await env.db.writer.write { try $0.execute(sql: "UPDATE agent_task SET priority = 0 WHERE kind = 'teach'") }
+        env.advance(60)
+        let item = try env.imports.enqueue(fileAt: try env.makePNG(name: "new.png", seed: 5))
+        try env.imports.setDestination(item.id, env.newLesson())
+        #expect(try await p.teachLegacyLessons() == 0)                          // demotes the old backlog
+        let next = try #require(try TaskRepository(env.db).claimNext(now: env.clock.now()))
+        #expect(next.kind == "import")
     }
 
     @Test func manualVisualEditsAreTheStudentsVersion() async throws {

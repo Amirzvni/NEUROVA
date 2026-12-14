@@ -342,6 +342,7 @@ Change from the brief: the Claude Code process layer (`ClaudeEngine`) moves here
 | D67 | **Quizzes test comprehension**: recall at most 1 in 5; understanding, application with new numbers/scenarios, and analysis across lessons; misconception-based distractors; teaching explanations. Each question is tagged with a skill (migration v9, additive); results show per-skill scores and name the gap. Quizzes see CORTANA's teaching as background; the short-answer wording check was removed for quizzes (cards keep it) | Exams only re-asked the notes' exact wording |
 | D68 | Several files picked or dropped together are offered as **one session**: choose the lesson once (created right away if new), pages are filed in natural file-name order; "separately" keeps the old behavior | Every lesson had exactly one source file |
 | D69 | Block tools (source / note / highlight / edit) float inside the block, not outside the text column | They were cut off under the side panel |
+| D70 | Upgrade work (designing/teaching lessons made by older versions) runs at background priority (-1), behind anything the student starts; backlogs queued by 0.9.0 at normal priority are demoted at launch | A new PDF sat "queued" behind 17 background teaching jobs |
 
 
 ## Risks

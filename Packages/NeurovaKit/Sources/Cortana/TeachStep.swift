@@ -322,10 +322,19 @@ extension ImportPipeline {
         if committed { cleanupJobDirectory(task.id) }
     }
 
+    /// Upgrade work (designing or teaching lessons made by older versions) always waits behind anything the student
+    /// started: imports, quizzes, cards, fixes. Otherwise a fresh import sat behind a long backlog.
+    static let backgroundPriority = -1
+
     /// Lessons designed before the teaching pass existed get it once, in the background. Returns how many were queued.
     @discardableResult
     public func teachLegacyLessons() throws -> Int {
         try dbWrite { db in
+            // Upgrade work queued by older versions at normal priority moves behind the student's own work.
+            try db.execute(sql: """
+                UPDATE agent_task SET priority = ? WHERE kind = 'teach' AND status = 'pending' AND priority = 0
+                  AND idempotency_key NOT LIKE 'teach:after:%' AND idempotency_key NOT LIKE 'teach:%:%'
+                """, arguments: [Self.backgroundPriority])
             let rows = try Row.fetchAll(db, sql: """
                 SELECT l.id AS lesson_id, v.id AS version_id, v.enrichment_json FROM lesson l
                 JOIN lesson_version v ON v.id = l.current_version_id WHERE l.trashed_at IS NULL
@@ -343,7 +352,7 @@ extension ImportPipeline {
                 if busy { continue }
                 let before = try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM agent_task") ?? 0
                 try TaskRepository.insert(db, kind: "teach", title: "teach", payloadJSON: #"{"lessonId":"\#(lessonId)"}"#,
-                                          idempotencyKey: "teach:\(versionId)", now: self.clock())
+                                          idempotencyKey: "teach:\(versionId)", priority: Self.backgroundPriority, now: self.clock())
                 if try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM agent_task") ?? 0 > before { queued += 1 }
             }
             return queued
