@@ -252,7 +252,7 @@ public struct NewFlagSpec: Sendable, Equatable {
 // MARK: - Composition output
 
 struct ComposeOutput: Decodable {
-    struct Block: Decodable { var type: String; var lang: String; var text: String; var latex: String?; var from: [String] }
+    struct Block: Decodable { var type: String?; var lang: String?; var text: String?; var latex: String?; var from: [String] }
     struct Style: Decodable { var art: String; var accent: String; var goal: String? }
     struct Section: Decodable { var title: String?; var blocks: [Block]; var style: Style? }
     struct Enrichment: Decodable { var anchor: String; var kind: String; var text: String; var latex: String? }
@@ -285,10 +285,13 @@ extension OutputDecoder {
         let sections = raw.sections.map { s in
             ComposedSection(title: s.title?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty.map { String($0.prefix(120)) },
                             blocks: s.blocks.compactMap { b in
-                                let text = b.text.trimmingCharacters(in: .whitespacesAndNewlines)
+                                let text = (b.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
                                 let latex = b.latex?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
-                                guard !text.isEmpty || latex != nil else { return nil }
-                                return ComposedBlock(type: BlockType(rawValue: b.type) ?? .paragraph, lang: BlockLanguage(rawValue: b.lang) ?? .mixed,
+                                guard !text.isEmpty || latex != nil else {
+                                    // Only placed: keep the units exactly as they are (D72).
+                                    return b.from.isEmpty ? nil : ComposedBlock(type: .paragraph, lang: .mixed, text: "", latex: nil, from: b.from, verbatim: true)
+                                }
+                                return ComposedBlock(type: b.type.flatMap(BlockType.init(rawValue:)) ?? .paragraph, lang: b.lang.flatMap(BlockLanguage.init(rawValue:)) ?? .mixed,
                                                      text: text, latex: latex, from: b.from)
                             })
         }

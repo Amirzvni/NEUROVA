@@ -32,6 +32,19 @@ private func unit(_ id: String, _ text: String, _ type: BlockType = .paragraph, 
     let units = [unit("u1", "GDP = C +", .formula, latex: "GDP = C +"), unit("u2", "I + G", .formula, latex: "I + G"),
                  unit("u3", "مصرف خانوار"), unit("u4", "مصرف خانوار"), unit("u5", "سرمایه‌گذاری بنگاه‌ها")]
 
+    @Test func placedUnitsKeepTheirExactTextTypeAndSources() {
+        // CORTANA sends only the structure (D72): one placement for a run of units, one real merge.
+        let proposal = [ComposedSection(title: "GDP", blocks: [
+            ComposedBlock(type: .formula, lang: .math, text: "GDP = C + I + G", latex: "GDP = C + I + G", from: ["u1", "u2"]),
+            ComposedBlock(type: .paragraph, lang: .mixed, text: "", latex: nil, from: ["u3", "u4", "u5"], verbatim: true),
+        ])]
+        let (lecture, _, report) = CompositionValidator.build(units: units, sections: proposal, enrichment: [])
+        #expect(lecture.blocks.map(\.text) == ["GDP = C + I + G", "مصرف خانوار", "مصرف خانوار", "سرمایه‌گذاری بنگاه‌ها"])
+        #expect(lecture.blocks.dropFirst().allSatisfy { $0.lang == .fa && $0.type == .paragraph })
+        #expect(lecture.blocks[3].sources == units[4].sources)
+        #expect(report.restoredSources == 0 && report.revertedToOriginal == 0)
+    }
+
     @Test func mergesFragmentsAndDuplicatesKeepingAllSources() {
         let proposal = [ComposedSection(title: "GDP", blocks: [
             ComposedBlock(type: .formula, lang: .math, text: "GDP = C + I + G", latex: "GDP = C + I + G", from: ["u1", "u2"]),

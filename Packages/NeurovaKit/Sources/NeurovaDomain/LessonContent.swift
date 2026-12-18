@@ -165,8 +165,10 @@ public struct ComposeUnit: Sendable, Hashable {
 /// CORTANA's proposed structure (decoded from the model, not yet trusted).
 public struct ComposedBlock: Sendable, Hashable {
     public var type: BlockType, lang: BlockLanguage, text: String, latex: String?, from: [String]
-    public init(type: BlockType, lang: BlockLanguage, text: String, latex: String?, from: [String]) {
-        self.type = type; self.lang = lang; self.text = text; self.latex = latex; self.from = from
+    /// CORTANA only placed these units (no text given): the block keeps their exact text, type and language (D72).
+    public var verbatim: Bool
+    public init(type: BlockType, lang: BlockLanguage, text: String, latex: String?, from: [String], verbatim: Bool = false) {
+        self.type = type; self.lang = lang; self.text = text; self.latex = latex; self.from = from; self.verbatim = verbatim
     }
 }
 public struct ComposedSection: Sendable, Hashable {
@@ -209,6 +211,16 @@ public enum CompositionValidator {
                     continue
                 }
                 let originals = from.compactMap { byId[$0] }
+                if proposedBlock.verbatim {
+                    // Only placed, not rewritten: each unit keeps its exact text, type and language (D72).
+                    for o in originals {
+                        let block = LectureBlock(id: "lb-\(UUID().uuidString.prefix(10))", type: o.type, lang: o.lang,
+                                                 text: o.text, latex: o.latex, sources: o.sources)
+                        used.insert(o.id); unitToBlock[o.id] = block.id
+                        blocks.append(block)
+                    }
+                    continue
+                }
                 var block = LectureBlock(id: "lb-\(UUID().uuidString.prefix(10))", type: proposedBlock.type, lang: proposedBlock.lang,
                                          text: proposedBlock.text, latex: proposedBlock.latex,
                                          sources: originals.flatMap(\.sources))

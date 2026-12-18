@@ -303,3 +303,38 @@ struct DemoLibrary {
         print("DEMO cards=\(try learning.cards(subjectId: subjects[0].id).count)")
     }
 }
+
+/// Opt-in: how long organizing takes on a text-heavy lesson (D72). NEUROVA_LIVE_CLAUDE=1 NEUROVA_LIVE_FILE=x
+@Suite(.enabled(if: ProcessInfo.processInfo.environment["NEUROVA_LIVE_CLAUDE"] == "1"
+                && ProcessInfo.processInfo.environment["NEUROVA_LIVE_FILE"] != nil), .timeLimit(.minutes(20)))
+struct LiveComposeTiming {
+    @Test func organizingIsQuick() async throws {
+        let env = ProcessInfo.processInfo.environment
+        let paths = AppPaths(root: FileManager.default.temporaryDirectory.appendingPathComponent("live-\(UUID().uuidString)"))
+        let (db, _) = try AppDatabase.open(paths: paths)
+        let lib = LibraryRepository(db)
+        let c = try lib.save(Campus(name: "دانشگاه"))
+        let t = try lib.save(Term(campusId: c.id, name: "پاییز"))
+        let s = try lib.save(Subject(termId: t.id, name: "اقتصاد کلان", primaryLanguage: .persian))
+        let engine = ClaudeEngine(executable: try #require(ClaudeLocator.locate()))
+        let pipeline = ImportPipeline(database: db, paths: paths, ai: engine, modelProvider: { env["NEUROVA_LIVE_MODEL"] ?? "claude-opus-5-5" })
+        let imports = ImportRepository(db)
+        let text = DemoLibrary.notes.map(\.text).joined(separator: "\n") + "\n" + DemoLibrary.notes.map(\.text).joined(separator: "\n")
+        let item = try imports.enqueue(text: text, title: "long")
+        try imports.setDestination(item.id, .newLesson(subjectId: s.id, number: 1, title: "long"))
+        await pipeline.setStepBudget(8)
+        await pipeline.runUntilIdle()                                     // read + file only
+        await pipeline.setStepBudget(nil)
+        let lessonId = try #require(try imports.item(item.id)?.lessonId)
+        let before = try #require(try LessonContentRepository(db).current(lessonId))
+        let start = Date()
+        let compose = try #require(try TaskRepository(db).claimNext(now: Date(), kinds: ["compose"]))
+        await pipeline.run(compose)
+        let secs = Int(Date().timeIntervalSince(start))
+        let after = try #require(try LessonContentRepository(db).current(lessonId))
+        print("LIVE compose: \(secs)s, \(before.lecture.blocks.count) units → \(after.lecture.sections.count) sections, \(after.lecture.blocks.count) blocks; report=\(String(describing: after.report))")
+        print("LIVE sections: \(after.lecture.sections.map { $0.title ?? "-" })")
+        #expect(after.createdBy == .cortana)
+        #expect(Set(after.lecture.blocks.flatMap(\.sources)) == Set(before.lecture.blocks.flatMap(\.sources)))   // nothing lost
+    }
+}

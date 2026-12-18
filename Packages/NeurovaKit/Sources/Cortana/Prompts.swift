@@ -173,6 +173,9 @@ extension Prompts {
     fix line breaks, turn sequences into list items, and group units into sections. You MAY NOT add facts, explanations, \
     examples or interpretation to lecture blocks, translate, summarize, or drop anything.
     2. Every lecture block lists in "from" the unit ids it is built from. Use every unit id exactly once in total. \
+    KEEP YOUR OUTPUT SMALL (D72): a block with only "from" (no "text") keeps those units exactly as they are, in that \
+    order, so for almost everything give only "from" — one block may list a whole run of units. Write "type", "lang", \
+    "text" and "latex" ONLY for a block that merges fragments or duplicates into new text. Never copy unchanged text. \
     When merging duplicates or fragments, put all their ids in the one resulting block.
     3. Formulas: keep every symbol, sign, exponent and subscript exactly; give display math in "latex" (no $), inline \
     math in text as $...$. A formula or line that ends with "…", an operator or an open parenthesis was cut by a tile \
@@ -212,7 +215,7 @@ extension Prompts {
               "accent":{"type":"string","enum":[\(enumList(Accent.allCases.map(\.rawValue)))]},
               "goal":{"type":"string","maxLength":160}}},
           "blocks":{"type":"array","maxItems":300,"items":{"type":"object","additionalProperties":false,
-            "required":["type","lang","text","from"],
+            "required":["from"],
             "properties":{
               "type":{"type":"string","enum":["heading","paragraph","list_item","definition","formula","example","table","diagram","annotation"]},
               "lang":{"type":"string","enum":["fa","en","mixed","math"]},

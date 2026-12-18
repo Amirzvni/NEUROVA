@@ -344,6 +344,7 @@ Change from the brief: the Claude Code process layer (`ClaudeEngine`) moves here
 | D69 | Block tools (source / note / highlight / edit) float inside the block, not outside the text column | They were cut off under the side panel |
 | D70 | Upgrade work (designing/teaching lessons made by older versions) runs at background priority (-1), behind anything the student starts; backlogs queued by 0.9.0 at normal priority are demoted at launch | A new PDF sat "queued" behind 17 background teaching jobs |
 | D71 | **Two work lanes** in a shift: the student's work (imports, quizzes, cards, exam prep, organizing) and CORTANA's teaching/refresh jobs run side by side, one task each, so an import never waits behind a teaching job. Follow-up tasks are titled with the lesson's name and a readable kind ("Deeper explanations for a lesson", "Updating visuals after your edit") | The student saw unexplained "teach" tasks pile up in front of their import |
+| D72 | Compose returns structure, not text: a block with only "from" keeps its units exactly (type, language, text, sources); text is written only for real merges of fragments/duplicates | Organizing re-typed the whole lesson and took ~5 min on a text-heavy PDF; now ~30 s, and the extracted text is kept verbatim |
 
 
 ## Risks
