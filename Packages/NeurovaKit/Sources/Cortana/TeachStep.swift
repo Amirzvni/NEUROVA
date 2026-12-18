@@ -330,6 +330,11 @@ extension ImportPipeline {
     @discardableResult
     public func teachLegacyLessons() throws -> Int {
         try dbWrite { db in
+            // Older tasks were titled just "teach" / "refresh": show the lesson they are about instead.
+            try db.execute(sql: """
+                UPDATE agent_task SET title = COALESCE((SELECT l.title FROM lesson l WHERE agent_task.payload_json LIKE '%' || l.id || '%'), title)
+                WHERE kind IN ('teach', 'refresh', 'compose') AND title IN ('teach', 'refresh', 'visual', 'design', 'recompose')
+                """)
             // Upgrade work queued by older versions at normal priority moves behind the student's own work.
             try db.execute(sql: """
                 UPDATE agent_task SET priority = ? WHERE kind = 'teach' AND status = 'pending' AND priority = 0
@@ -351,7 +356,7 @@ extension ImportPipeline {
                     """, arguments: ["%\(lessonId)%"]) == true
                 if busy { continue }
                 let before = try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM agent_task") ?? 0
-                try TaskRepository.insert(db, kind: "teach", title: "teach", payloadJSON: #"{"lessonId":"\#(lessonId)"}"#,
+                try TaskRepository.insert(db, kind: "teach", title: try TaskRepository.lessonTitle(db, lessonId), payloadJSON: #"{"lessonId":"\#(lessonId)"}"#,
                                           idempotencyKey: "teach:\(versionId)", priority: Self.backgroundPriority, now: self.clock())
                 if try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM agent_task") ?? 0 > before { queued += 1 }
             }
@@ -364,7 +369,7 @@ extension ImportPipeline {
         try dbWrite { db in
             let payload = String(decoding: try JSONSerialization.data(withJSONObject: ["lessonId": lessonId, "visualId": visualId,
                                                                                          "note": String(note.prefix(600))]), as: UTF8.self)
-            try TaskRepository.insert(db, kind: "refresh", title: "visual", payloadJSON: payload,
+            try TaskRepository.insert(db, kind: "refresh", title: try TaskRepository.lessonTitle(db, lessonId), payloadJSON: payload,
                                       idempotencyKey: "visual:\(visualId):\(UUID().uuidString)", priority: 2, now: self.clock())
         }
     }
@@ -372,7 +377,7 @@ extension ImportPipeline {
     /// Redo the whole teaching layer (e.g. from the reader's menu).
     public func requestTeach(lessonId: String) throws {
         try dbWrite { db in
-            try TaskRepository.insert(db, kind: "teach", title: "teach", payloadJSON: #"{"lessonId":"\#(lessonId)"}"#,
+            try TaskRepository.insert(db, kind: "teach", title: try TaskRepository.lessonTitle(db, lessonId), payloadJSON: #"{"lessonId":"\#(lessonId)"}"#,
                                       idempotencyKey: "teach:\(lessonId):\(UUID().uuidString)", priority: 1, now: self.clock())
         }
     }

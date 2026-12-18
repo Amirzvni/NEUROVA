@@ -853,3 +853,7 @@
 "session.separate" = "جداجدا";
 "session.body" = "همه‌ی صفحه‌ها به ترتیب بالا وارد همین جلسه می‌شن و CORTANA با هم مرتبشون می‌کنه.";
 "session.separateBody" = "هر فایل جدا وارد می‌شه و CORTANA برای هرکدوم پیشنهاد می‌ده کجا بره.";
+
+/* CORTANA's own follow-up work, named so it's clear (D71) */
+"task.kind.teach" = "توضیح‌های عمیق‌تر برای یک درس";
+"task.kind.refresh" = "به‌روزکردن نمودارها بعد از ویرایش تو";

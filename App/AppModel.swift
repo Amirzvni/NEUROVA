@@ -48,6 +48,8 @@ final class AppModel {
     var taskLines: [TaskLine] = []
     var taskOutlines: [String: TaskOutline] = [:]
     var runningTaskId: String?
+    /// Both lanes (D71): the student's work and CORTANA's teaching can run at the same time.
+    var runningTaskIds: [String] = []
     var memories: [MemoryItem] = []
     var shifts: [Shift] = []
     var cortanaTab: CortanaTab = .overview

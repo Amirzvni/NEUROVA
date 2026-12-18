@@ -137,7 +137,7 @@ public struct LessonContentRepository: Sendable {
             // CORTANA's visuals, questions and teaching built from this block are now out of date: rebuild them shortly
             // (a short delay lets several quick edits share one refresh) (D66).
             if let design = v.enrichment.design, !design.staleBlockIds(in: v.lecture).isEmpty {
-                let taskId = try TaskRepository.insert(db, kind: "refresh", title: "refresh",
+                let taskId = try TaskRepository.insert(db, kind: "refresh", title: try TaskRepository.lessonTitle(db, lessonId),
                                                        payloadJSON: #"{"lessonId":"\#(lessonId)"}"#,
                                                        idempotencyKey: "refresh:\(versionId)", priority: 2, now: now)
                 try db.execute(sql: "UPDATE agent_task SET not_before = ? WHERE id = ?", arguments: [now.addingTimeInterval(8), taskId])

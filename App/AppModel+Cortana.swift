@@ -56,6 +56,7 @@ extension AppModel {
         }
         taskOutlines = outlines
         runningTaskId = await shiftManager?.runningTaskId
+        runningTaskIds = await shiftManager?.runningTaskIds ?? []
     }
 
     /// App quit: stop every `claude` process, pause running work and close the shift with a report.
@@ -266,6 +267,8 @@ extension AppModel {
         case "cards": strings("task.kind.cards")
         case "quiz": strings("task.kind.quiz")
         case "revision": strings("task.kind.revision")
+        case "teach": strings("task.kind.teach")
+        case "refresh": strings("task.kind.refresh")
         default: kind
         }
     }

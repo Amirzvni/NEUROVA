@@ -266,10 +266,10 @@ private struct TaskRow: View {
 
     var body: some View {
         let outline = model.taskOutlines[line.id]
-        let running = model.runningTaskId == line.id
+        let running = model.runningTaskIds.contains(line.id)
         VStack(alignment: .leading, spacing: Metrics.s) {
             HStack(spacing: Metrics.m) {
-                Image(systemName: ["compose": "sparkles", "cards": "rectangle.stack.fill", "quiz": "checklist", "revision": "graduationcap.fill"][line.kind] ?? "doc.text.fill").foregroundStyle(Palette.primary)
+                Image(systemName: ["compose": "sparkles", "cards": "rectangle.stack.fill", "quiz": "checklist", "revision": "graduationcap.fill", "teach": "lightbulb.fill", "refresh": "arrow.triangle.2.circlepath"][line.kind] ?? "doc.text.fill").foregroundStyle(Palette.primary)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(line.title).nFont(.headline).foregroundStyle(Palette.textPrimary).lineLimit(1)
                     Text(model.taskKindText(line.kind) + " · " + (running ? s("task.status.running") : model.statusText(line.status)))

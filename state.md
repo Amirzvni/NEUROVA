@@ -343,6 +343,7 @@ Change from the brief: the Claude Code process layer (`ClaudeEngine`) moves here
 | D68 | Several files picked or dropped together are offered as **one session**: choose the lesson once (created right away if new), pages are filed in natural file-name order; "separately" keeps the old behavior | Every lesson had exactly one source file |
 | D69 | Block tools (source / note / highlight / edit) float inside the block, not outside the text column | They were cut off under the side panel |
 | D70 | Upgrade work (designing/teaching lessons made by older versions) runs at background priority (-1), behind anything the student starts; backlogs queued by 0.9.0 at normal priority are demoted at launch | A new PDF sat "queued" behind 17 background teaching jobs |
+| D71 | **Two work lanes** in a shift: the student's work (imports, quizzes, cards, exam prep, organizing) and CORTANA's teaching/refresh jobs run side by side, one task each, so an import never waits behind a teaching job. Follow-up tasks are titled with the lesson's name and a readable kind ("Deeper explanations for a lesson", "Updating visuals after your edit") | The student saw unexplained "teach" tasks pile up in front of their import |
 
 
 ## Risks

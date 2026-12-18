@@ -853,3 +853,7 @@
 "session.separate" = "Separately";
 "session.body" = "All pages go into this lesson in the order above, and CORTANA organizes them together.";
 "session.separateBody" = "Each file becomes its own import, and CORTANA suggests where each one belongs.";
+
+/* CORTANA's own follow-up work, named so it's clear (D71) */
+"task.kind.teach" = "Deeper explanations for a lesson";
+"task.kind.refresh" = "Updating visuals after your edit";

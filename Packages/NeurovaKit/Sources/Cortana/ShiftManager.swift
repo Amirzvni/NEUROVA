@@ -88,8 +88,12 @@ public actor ShiftManager {
     private var shift: Shift?
     private var ending = false
     private var forcedByUser = false
-    private var worker: Task<Void, Never>?
-    private var current: Running?
+    /// Two lanes (D71): the student's work (imports, quizzes, cards, exam prep) never waits behind CORTANA's teaching
+    /// and refresh jobs, which can take minutes each. Each lane runs one task at a time.
+    enum Lane: CaseIterable { case work, teaching }
+    static let teachingKinds: Set<String> = ["teach", "refresh"]
+    private var workers: [Task<Void, Never>] = []
+    private var running: [Lane: Running] = [:]
     private var pauseRequests: Set<String> = []
     /// Runs that ignored cancellation; never claimed again while they are alive in this process.
     private var abandoned: [String: Task<Void, Never>] = [:]
@@ -104,7 +108,8 @@ public actor ShiftManager {
 
     public var activeShift: Shift? { shift }
     public var isEnding: Bool { ending }
-    public var runningTaskId: String? { current?.task.id }
+    public var runningTaskId: String? { (running[.work] ?? running[.teaching])?.task.id }
+    public var runningTaskIds: [String] { Lane.allCases.compactMap { running[$0]?.task.id } }
 
     // MARK: Launch
 
@@ -133,7 +138,7 @@ public actor ShiftManager {
         forcedByUser = false
         let resumedIds = Set(try agent.resumeEligible(now: clock()))
         let lines = try agent.taskLines()
-        worker = Task { [weak self] in await self?.workLoop() }
+        workers = Lane.allCases.map { lane in Task { [weak self] in await self?.workLoop(lane) } }
         Self.log.info("shift started")
         return try briefing(s, resumed: lines.filter { resumedIds.contains($0.id) }, lastReport: lastReport, lines: lines)
     }
@@ -148,10 +153,14 @@ public actor ShiftManager {
 
     // MARK: Work loop
 
-    private func workLoop() async {
+    private func workLoop(_ lane: Lane) async {
         while !Task.isCancelled, shift != nil, !ending {
             let task: AgentTask?
-            do { task = try tasks.claimNext(now: clock(), excluding: Set(abandoned.keys)) }
+            do {
+                task = lane == .work
+                    ? try tasks.claimNext(now: clock(), excluding: Set(abandoned.keys), notKinds: Self.teachingKinds)
+                    : try tasks.claimNext(now: clock(), excluding: Set(abandoned.keys), kinds: Self.teachingKinds)
+            }
             catch { Self.log.error("claim failed"); task = nil }
             guard let task else {
                 try? await Task.sleep(for: timing.idlePoll)
@@ -160,9 +169,9 @@ public actor ShiftManager {
             let flag = StopFlag()
             let runner = self.runner
             let handle = Task.detached(priority: .utility) { await runner.run(task, shouldStop: { flag.isSet }) }
-            current = Running(task: task, handle: handle, stop: flag)
+            running[lane] = Running(task: task, handle: handle, stop: flag)
             await handle.value
-            if current?.task.id == task.id { current = nil }
+            if running[lane]?.task.id == task.id { running[lane] = nil }
             if pauseRequests.remove(task.id) != nil { try? agent.pause(task.id, now: clock()) }
         }
     }
@@ -176,10 +185,11 @@ public actor ShiftManager {
         ending = true
         defer { ending = false }
         try? agent.markEnding(s.id)
-        worker?.cancel()                                   // 1. stop accepting new work
+        workers.forEach { $0.cancel() }                    // 1. stop accepting new work
         var forced = false
-        if let run = current {
-            run.stop.set()                                 // 2. finish the current step, then stop
+        let runs = Lane.allCases.compactMap { running[$0] }
+        runs.forEach { $0.stop.set() }                     // 2. every lane finishes its current step, then stops
+        for run in runs {
             var finished = await Self.wait(run.handle, upTo: timing.grace)
             if !finished || forcedByUser {
                 forced = true
@@ -199,8 +209,8 @@ public actor ShiftManager {
                 try? agent.pauseForNextShift(run.task.id, now: clock())
             }
         }
-        current = nil
-        worker = nil
+        running = [:]
+        workers = []
         _ = try? agent.pauseRunning(now: clock())
         // 4. record completed / unfinished / blockers / decisions from the database.
         let report: ShiftReport?
@@ -214,9 +224,9 @@ public actor ShiftManager {
 
     /// "Stop now" while End Shift is waiting for the current step.
     public func stopNow() {
-        guard ending, let run = current else { return }
+        guard ending, !running.isEmpty else { return }
         forcedByUser = true
-        run.handle.cancel()
+        running.values.forEach { $0.handle.cancel() }
     }
 
     private func release(_ id: String) { abandoned[id] = nil }
@@ -234,7 +244,7 @@ public actor ShiftManager {
 
     /// Pauses a task. A running task stops after its current step.
     public func pause(_ taskId: String) throws {
-        if let run = current, run.task.id == taskId {
+        if let run = running.values.first(where: { $0.task.id == taskId }) {
             pauseRequests.insert(taskId)
             run.stop.set()
         } else {

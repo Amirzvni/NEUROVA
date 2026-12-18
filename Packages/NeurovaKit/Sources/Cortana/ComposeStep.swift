@@ -67,7 +67,7 @@ extension ImportPipeline {
                     try LessonContentRepository.addVersion(db, lessonId: payload.lessonId, lecture: lecture, enrichment: enrichment,
                                                            by: .cortana, model: out.model, report: report, now: now)
                     // Then CORTANA teaches: roadmap, deeper explanations, worked examples (D65).
-                    try TaskRepository.insert(db, kind: "teach", title: "teach", payloadJSON: #"{"lessonId":"\#(payload.lessonId)"}"#,
+                    try TaskRepository.insert(db, kind: "teach", title: try TaskRepository.lessonTitle(db, payload.lessonId), payloadJSON: #"{"lessonId":"\#(payload.lessonId)"}"#,
                                               idempotencyKey: "teach:after:\(version.id)", now: now)
                 }
                 try TaskRepository.completeStep(db, task.id, "compose", now: now)
@@ -115,7 +115,7 @@ extension ImportPipeline {
                 if busy { continue }
                 // The idempotency key makes this a no-op on later launches (and next to an import's own compose task).
                 let before = try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM agent_task") ?? 0
-                try TaskRepository.insert(db, kind: "compose", title: "design",
+                try TaskRepository.insert(db, kind: "compose", title: try TaskRepository.lessonTitle(db, lessonId),
                                           payloadJSON: #"{"lessonId":"\#(lessonId)","fromVersion":"\#(versionId)"}"#,
                                           idempotencyKey: "design:\(versionId)", priority: Self.backgroundPriority, now: self.clock())
                 if try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM agent_task") ?? 0 > before { queued += 1 }
@@ -129,7 +129,7 @@ extension ImportPipeline {
         try dbWrite { db in
             guard let version = try String.fetchOne(db, sql: "SELECT current_version_id FROM lesson WHERE id = ?", arguments: [lessonId]) else { return }
             let key = "compose:\(version):\(Int(self.clock().timeIntervalSince1970))"
-            try TaskRepository.insert(db, kind: "compose", title: "recompose",
+            try TaskRepository.insert(db, kind: "compose", title: try TaskRepository.lessonTitle(db, lessonId),
                                       payloadJSON: #"{"lessonId":"\#(lessonId)","fromVersion":"\#(version)"}"#,
                                       idempotencyKey: key, priority: 1, now: self.clock())
         }

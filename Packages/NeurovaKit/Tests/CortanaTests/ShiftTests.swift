@@ -334,3 +334,23 @@ private let fast = ShiftManager.Timing(grace: .seconds(2), killWait: .millisecon
 private func commitStep(_ db: AppDatabase, _ taskId: String, _ key: String) {
     try? db.writer.write { try TaskRepository.completeStep($0, taskId, key) }
 }
+
+@Suite(.timeLimit(.minutes(1))) struct ShiftLaneTests {
+    @Test func anImportNeverWaitsBehindTeaching() async throws {
+        let env = try Env()
+        env.ai.configure { $0.transcribeJSON = twoBlocks; $0.hangOnCall = ["teach": 1] }   // the teaching job hangs
+        // A lesson whose teaching pass is running (and stuck).
+        let first = try env.imports.enqueue(fileAt: try env.makePNG(name: "a.png"))
+        try env.imports.setDestination(first.id, env.newLesson())
+        let manager = ShiftManager(database: env.db, runner: env.pipeline(), timing: fast)
+        _ = try await manager.startShift()
+        #expect(await eventually(.seconds(20)) { env.ai.calls("teach") == 1 })
+        // Now the student imports a new file: it is read and filed while the teaching job is still running.
+        let second = try env.imports.enqueue(fileAt: try env.makePNG(name: "b.png", seed: 4))
+        try env.imports.setDestination(second.id, .newLesson(subjectId: env.subject.id, number: 9, title: "جلسه ۹"))
+        #expect(await eventually(.seconds(20)) { (try? env.imports.item(second.id)?.status) == .approved })
+        #expect(await manager.runningTaskIds.count >= 1)
+        env.ai.configure { $0.hangOnCall = [:] }
+        await manager.endShift()
+    }
+}
