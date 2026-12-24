@@ -21,9 +21,18 @@ extension ImportPipeline {
             guard let reading = try lessons.reading(payload.lessonId), let version = reading.version else {
                 try tasks.update(task.id, status: .completed, lastError: "lesson gone", now: clock()); return   // trashed/deleted
             }
-            // The user changed the lesson since this was queued: their version wins; nothing to do.
+            // The lesson changed since this was queued. Step aside only if another organizing job will handle it, or
+            // CORTANA already organized the newest version; if the student edited it, organize their version (D73).
             if let from = payload.fromVersion, from != version.id {
-                try tasks.update(task.id, status: .completed, nextAction: nil, lastError: "superseded by a newer version", now: clock()); return
+                let otherCompose = try dbWrite { db in
+                    try Bool.fetchOne(db, sql: """
+                        SELECT 1 FROM agent_task WHERE kind = 'compose' AND id != ? AND status IN ('pending', 'in_progress')
+                          AND payload_json LIKE ?
+                        """, arguments: [task.id, "%\"\(payload.lessonId)\"%"]) == true
+                }
+                if otherCompose || version.createdBy == .cortana {
+                    try tasks.update(task.id, status: .completed, nextAction: nil, lastError: "superseded by a newer version", now: clock()); return
+                }
             }
             let units = ComposeUnit.from(version.lecture)
             guard !units.isEmpty else {
@@ -54,26 +63,48 @@ extension ImportPipeline {
 
             guard let out = try await callAI(task, step: "compose", importId: nil, system: Prompts.composeSystem,
                                              content: content, schema: Prompts.composeSchema, timeout: 900) else { return }
-            guard let proposal = try decodeOrRetry(task, "compose", nil, { try OutputDecoder.composition(out.json) }) else { return }
+            guard var proposal = try decodeOrRetry(task, "compose", nil, { try OutputDecoder.composition(out.json) }) else { return }
+            // Lines the student corrected are theirs: CORTANA may move them, never rewrite them (D73).
+            let editedBlocks = try studentEditedBlocks(lessonId: payload.lessonId, current: version)
+            let edited = Set(version.lecture.blocks.enumerated().filter { editedBlocks.contains($0.element.id) }.map { "u\($0.offset + 1)" })
+            if !edited.isEmpty {
+                proposal.sections = proposal.sections.map { s in
+                    var s = s
+                    s.blocks = s.blocks.map { b in
+                        guard !b.verbatim, b.from.contains(where: edited.contains) else { return b }
+                        var b = b; b.verbatim = true; return b
+                    }
+                    return s
+                }
+            }
             let (lecture, enrichment, report) = CompositionValidator.build(units: units, sections: proposal.sections,
                                                                            enrichment: proposal.enrichment, styles: proposal.styles,
                                                                            visuals: proposal.visuals, checkpoints: proposal.checkpoints)
             let now = clock()
-            try dbWrite { db in
-                // Only replace if the lesson still exists and nobody edited it meanwhile.
+            let committed: Bool = try dbWrite { db in
                 let current = try String.fetchOne(db, sql: "SELECT current_version_id FROM lesson WHERE id = ? AND trashed_at IS NULL",
                                                    arguments: [payload.lessonId])
-                if current == version.id {
-                    try LessonContentRepository.addVersion(db, lessonId: payload.lessonId, lecture: lecture, enrichment: enrichment,
-                                                           by: .cortana, model: out.model, report: report, now: now)
-                    // Then CORTANA teaches: roadmap, deeper explanations, worked examples (D65).
-                    try TaskRepository.insert(db, kind: "teach", title: try TaskRepository.lessonTitle(db, payload.lessonId), payloadJSON: #"{"lessonId":"\#(payload.lessonId)"}"#,
-                                              idempotencyKey: "teach:after:\(version.id)", now: now)
+                guard let current else {                                // lesson trashed meanwhile: nothing to do
+                    try TaskRepository.completeStep(db, task.id, "compose", now: now)
+                    try TaskRepository.update(db, task.id, status: .completed, progress: 1, now: now)
+                    return true
                 }
+                // The student edited the lesson while CORTANA worked: never overwrite it, and never just give up
+                // either (that left lessons without visuals or teaching). Organize again from the newest version (D73).
+                guard current == version.id else {
+                    try TaskRepository.update(db, task.id, status: .pending, now: now)
+                    return false
+                }
+                try LessonContentRepository.addVersion(db, lessonId: payload.lessonId, lecture: lecture, enrichment: enrichment,
+                                                       by: .cortana, model: out.model, report: report, now: now)
+                // Then CORTANA teaches: roadmap, deeper explanations, worked examples (D65).
+                try TaskRepository.insert(db, kind: "teach", title: try TaskRepository.lessonTitle(db, payload.lessonId), payloadJSON: #"{"lessonId":"\#(payload.lessonId)"}"#,
+                                          idempotencyKey: "teach:after:\(version.id)", now: now)
                 try TaskRepository.completeStep(db, task.id, "compose", now: now)
                 try TaskRepository.update(db, task.id, status: .completed, progress: 1, now: now)
+                return true
             }
-            cleanupJobDirectory(task.id)
+            if committed { cleanupJobDirectory(task.id) }
         } catch {
             try? tasks.update(task.id, status: .blocked, nextAction: "user:retry", lastError: Self.message(for: error), now: clock())
         }
@@ -100,7 +131,7 @@ extension ImportPipeline {
             let rows = try Row.fetchAll(db, sql: """
                 SELECT l.id AS lesson_id, v.id AS version_id, v.enrichment_json FROM lesson l
                 JOIN lesson_version v ON v.id = l.current_version_id
-                WHERE l.trashed_at IS NULL AND v.created_by IN ('import', 'cortana')
+                WHERE l.trashed_at IS NULL AND v.created_by IN ('import', 'cortana', 'user', 'restore')
                 """)
             var queued = 0
             for row in rows {
@@ -133,5 +164,16 @@ extension ImportPipeline {
                                       payloadJSON: #"{"lessonId":"\#(lessonId)","fromVersion":"\#(version)"}"#,
                                       idempotencyKey: key, priority: 1, now: self.clock())
         }
+    }
+}
+
+extension ImportPipeline {
+    /// Blocks whose text the student changed: compared with the newest version CORTANA or an import made.
+    func studentEditedBlocks(lessonId: String, current: LessonVersion) throws -> Set<String> {
+        guard current.createdBy == .user || current.createdBy == .restore else { return [] }
+        guard let base = try LessonContentRepository(database).versions(lessonId)
+            .first(where: { $0.createdBy == .cortana || $0.createdBy == .import }) else { return [] }
+        let before = Dictionary(base.lecture.blocks.map { ($0.id, ($0.text, $0.latex)) }, uniquingKeysWith: { a, _ in a })
+        return Set(current.lecture.blocks.filter { b in before[b.id].map { $0.0 != b.text || $0.1 != b.latex } ?? true }.map(\.id))
     }
 }

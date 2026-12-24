@@ -857,3 +857,8 @@
 /* CORTANA's own follow-up work, named so it's clear (D71) */
 "task.kind.teach" = "Deeper explanations for a lesson";
 "task.kind.refresh" = "Updating visuals after your edit";
+
+/* Missing design (D73) */
+"design.missing" = "CORTANA hasn't made the visuals and explanations for this lesson yet.";
+"design.now" = "Make them now";
+"design.redo" = "Redo visuals and structure";

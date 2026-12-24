@@ -143,6 +143,7 @@ struct LessonReaderView: View {
                     }
                 }
                 Divider()
+                Button(s("design.redo")) { recompose() }
                 Button(s("teach.redo")) { if let p = model.pipeline { Task { try? await p.requestTeach(lessonId: lessonId) } } }
             } label: { Image(systemName: "rectangle.stack.badge.plus") }
             .menuStyle(.borderlessButton).fixedSize()
@@ -155,6 +156,12 @@ struct LessonReaderView: View {
     }
 
     @ViewBuilder private func banners(_ r: LessonReading) -> some View {
+        // A lesson without CORTANA's design (e.g. her first try was interrupted): one tap to get it (D73).
+        if let v = r.version, v.enrichment.design == nil, !r.composing, !r.cortanaUpdating, r.composeError == nil {
+            banner(icon: "wand.and.stars", text: s("design.missing"), color: Palette.primary) {
+                Button(s("design.now")) { recompose() }.buttonStyle(ClayButtonStyle())
+            }
+        }
         if r.cortanaUpdating && !r.composing {
             banner(icon: "sparkles", text: s("teach.updating"), color: Palette.primary) { ProgressView().controlSize(.small) }
         }

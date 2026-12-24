@@ -857,3 +857,8 @@
 /* CORTANA's own follow-up work, named so it's clear (D71) */
 "task.kind.teach" = "توضیح‌های عمیق‌تر برای یک درس";
 "task.kind.refresh" = "به‌روزکردن نمودارها بعد از ویرایش تو";
+
+/* Missing design (D73) */
+"design.missing" = "CORTANA هنوز نمودارها و توضیح‌های این درس رو نساخته.";
+"design.now" = "همین الان بساز";
+"design.redo" = "ساخت دوباره‌ی نمودارها و ساختار";

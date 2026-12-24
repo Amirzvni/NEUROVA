@@ -81,7 +81,8 @@ let composeJSON = #"""
         try lessons.updateLectureBlock(lessonId: lessonId, block)
         await p.runUntilIdle()
         let v = try #require(try lessons.current(lessonId))
-        #expect(v.createdBy == .user)
+        // CORTANA organizes the student's version (D73), but a corrected line is kept exactly as they wrote it.
+        #expect(v.createdBy == .cortana)
         #expect(v.lecture.blocks.last?.text == "GDP = C + I + G + NX")
         #expect(v.lecture.blocks.last?.sources == sources)                   // sources can't be edited away
     }
